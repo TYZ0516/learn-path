@@ -1035,6 +1035,235 @@ MOD['S-stat']={
      return{h:`袋子裡有 ${a} 顆紅球、${b} 顆白球、${c} 顆藍球，隨機摸一顆，摸到${not?'「不是白球」':'紅球'}的機率是多少？`,key:ftxt(v),check:numCheck(v,{simplest:true}),hint:`一共 ${t} 顆，${not?`不是白球的有 ${t-b} 顆`:`紅球有 ${a} 顆`}。`};}]
 };
 
+
+/* ================= 圖解補強（2026/11/30）：每一條觀念都有對應的示範分頁 ================= */
+/* 分頁容器：tabs = [{label, w}]，w 是一般的圖解物件 */
+function tabbed(tabs){return{tabs,
+  init(){return{t:0,sub:this.tabs.map(x=>x.w.init())};},
+  printState(){return{t:0,sub:this.tabs.map(x=>(x.w.printState||x.w.init).call(x.w))};},
+  render(s){const w=this.tabs[s.t].w;return `<div class="wtabs" role="tablist">${this.tabs.map((x,i)=>`<button class="wtab" role="tab" data-act="tab" data-v="${i}" aria-selected="${s.t===i}">${x.label}</button>`).join('')}</div>`+w.render(s.sub[s.t]);},
+  controls(s){return this.tabs[s.t].w.controls(s.sub[s.t]);},
+  act(s,a,v){if(a==='tab'){s.t=+v;return;}const w=this.tabs[s.t].w;w.act(s.sub[s.t],a,v);}};}
+/* 逐步示範：sets = [{label?, q, steps:[…], note?}]，按「下一步」一步一步出現 */
+function stepper(sets){return{sets,
+  init:()=>({k:0,n:1}),printState:()=>({k:0,n:99}),
+  render(s){const q=this.sets[s.k];const done=s.n>=q.steps.length;
+    return `<div class="wq">${q.q}</div><div class="wsteps">${q.steps.slice(0,s.n).map((x,i)=>`<div class="wst"><span class="stn">${i+1}</span><span>${x}</span></div>`).join('')}</div>${done&&q.note?`<p class="wmsg">${q.note}</p>`:''}`;},
+  controls(s){const q=this.sets[s.k];return `<div class="wctl">${s.n<q.steps.length?'<button class="chip big" data-act="n">下一步</button>':'<button class="chip" data-act="r">從頭再看一次</button>'}${this.sets.length>1?this.sets.map((x,i)=>`<button class="chip" data-act="k" data-v="${i}" aria-pressed="${s.k===i}">${x.label||('例 '+(i+1))}</button>`).join(''):''}</div>`;},
+  act(s,a,v){if(a==='n')s.n++;if(a==='r')s.n=1;if(a==='k'){s.k=+v;s.n=1;}}};}
+const chips=(act,vals,cur,lab=v=>v)=>vals.map(v=>`<button class="chip" data-act="${act}" data-v="${v}" aria-pressed="${String(cur)===String(v)}">${lab(v)}</button>`).join('');
+const box2=(n,col,cross=0)=>Array.from({length:n},(_,i)=>`<span class="tok" style="background:${col};${i>=n-cross?'text-decoration:line-through;opacity:.35':''}">2</span>`).join('×');
+function addTabs(id,first,more,extraConcept){const M=MOD[id];if(!M)return;M.widget=tabbed([{label:first,w:M.widget},...more]);if(extraConcept)M.concept=M.concept.concat(extraConcept);}
+
+/* ---- 指數律 ---- */
+addTabs('A-exp','乘法',[
+ {label:'除法',w:{init:()=>({m:6,n:2}),render(s){return `<div class="tokrow">2<sup>${s.m}</sup> ÷ 2<sup>${s.n}</sup> = ${F(box2(s.m,'#cfe1f7'),box2(s.n,'#f6d7a8'))}</div><p class="wmsg">分子 ${s.m} 個 2、分母 ${s.n} 個 2，上下各約掉 ${s.n} 個，剩下 ${s.m-s.n} 個 2：2<sup>${s.m}</sup> ÷ 2<sup>${s.n}</sup> = <b>2<sup>${s.m-s.n}</sup></b>（個數相減，不是相除）。</p>`;},
+   controls(s){return `<div class="wctl">分子：${chips('m',[4,5,6,7],s.m,v=>'2^'+v)}　分母：${chips('n',[1,2,3],s.n,v=>'2^'+v)}</div>`;},act(s,a,v){s[a]=+v;}}},
+ {label:'次方的次方',w:{init:()=>({m:3,n:2}),render(s){return `<div class="tokrow">(2<sup>${s.m}</sup>)<sup>${s.n}</sup> = ${Array.from({length:s.n},(_,i)=>`<span class="grp">${box2(s.m,i%2?'#f6d7a8':'#cfe1f7')}</span>`).join(' × ')}</div><p class="wmsg">(2<sup>${s.m}</sup>)<sup>${s.n}</sup> 是 ${s.n} 組「2<sup>${s.m}</sup>」相乘，每組 ${s.m} 個 2，共 ${s.m} × ${s.n} = ${s.m*s.n} 個：<b>2<sup>${s.m*s.n}</sup></b>（指數相乘）。</p>`;},
+   controls(s){return `<div class="wctl">裡面：${chips('m',[2,3,4],s.m,v=>'2^'+v)}　外面：${chips('n',[2,3],s.n,v=>'^'+v)}</div>`;},act(s,a,v){s[a]=+v;}}},
+ {label:'科學記號',w:stepper([
+   {label:'大的數',q:'36000 用科學記號表示',steps:['科學記號寫成 a × 10ⁿ，a 要在 1 到 10 之間（1 ≤ a < 10）。','36000 = 3.6 × 10000，小數點從最後面往左移了 4 位。','所以 36000 = <b>3.6 × 10<sup>4</sup></b>。']},
+   {label:'小的數',q:'0.00052 用科學記號表示',steps:['要讓 a 在 1 到 10 之間：0.00052 → 5.2。','小數點往右移了 4 位才變成 5.2，往右移就是負的指數。','所以 0.00052 = <b>5.2 × 10<sup>−4</sup></b>。']},
+   {label:'相乘',q:'(3 × 10<sup>4</sup>) × (2 × 10<sup>3</sup>) = ?',steps:['前面的數相乘：3 × 2 = 6。','10 的次方相乘，指數相加：10<sup>4</sup> × 10<sup>3</sup> = 10<sup>7</sup>。','答案 <b>6 × 10<sup>7</sup></b>。如果前面的數變成 10 以上（例如 5 × 4 = 20），要再寫成 2 × 10<sup>1</sup>，指數再加 1。']}])}]);
+
+/* ---- 負數運算與乘方 ---- */
+addTabs('A-neg','數線加減',[
+ {label:'乘除的正負號',w:{init:()=>({p:0}),sets:[['(−3) × 4',-12,1],['(−3) × (−4)',12,2],['(−12) ÷ (−3) × (−2)',-8,3],['(−2) × (−1) × (−5) × (−1)',10,4]],
+   render(s){const [e,v,k]=this.sets[s.p];return `<div class="wq">${e} = ?</div><p class="wmsg">先數負數有幾個：<b>${k} 個</b>，${k%2?'奇數個 → 答案是負的':'偶數個 → 答案是正的'}。再算數字大小，最後答案 <b>${neg(v)}</b>。乘除要由左到右算，正負號可以先決定。</p>`;},
+   controls(s){return `<div class="wctl">${this.sets.map((x,i)=>`<button class="chip" data-act="p" data-v="${i}" aria-pressed="${s.p===i}">${x[0]}</button>`).join('')}</div>`;},act(s,a,v){s.p=+v;}}},
+ {label:'−3² 和 (−3)²',w:stepper([{q:'−3² 和 (−3)² 一樣嗎？',steps:['(−3)²：括號裡的 −3 整個自乘，(−3) × (−3) = <b>9</b>。','−3²：指數只作用在 3 上，先算 3² = 9，前面的負號再加上去，= <b>−9</b>。','口訣：<b>有括號，負號一起平方；沒括號，負號留在外面</b>。同理 (−2)³ = −8，−2⁴ = −16，(−2)⁴ = 16。']}])}]);
+
+/* ---- 一元一次方程式 ---- */
+addTabs('A-lin','天平',[
+ {label:'去括號',w:stepper([{q:'解 −2(x + 5) = x − 1',steps:['去括號：−2 要乘到 x 和 +5，連正負號一起乘：−2x − 10 = x − 1。','把 x 移到同一邊：兩邊減 x → −3x − 10 = −1。','兩邊加 10 → −3x = 9。','兩邊除以 −3 → <b>x = −3</b>。','代回檢查：左邊 −2(−3 + 5) = −4，右邊 −3 − 1 = −4 ✓']}])},
+ {label:'去分母',w:stepper([{q:`解 ${F('x − 1',2)} = ${F('x + 2',3)}`,steps:['分母 2 和 3 的最小公倍數是 6，兩邊同乘 6。',`左邊：6 × ${F('x − 1',2)} = 3(x − 1)，分子是一整體，要先加括號。`,`右邊：6 × ${F('x + 2',3)} = 2(x + 2)。`,'得到 3(x − 1) = 2(x + 2)，去括號：3x − 3 = 2x + 4。','兩邊減 2x、加 3 → <b>x = 7</b>。'],note:'常見的錯：寫成 3x − 1 = 2x + 2，分子沒有整個乘到。'}])},
+ {label:'係數是負數',w:stepper([{q:'解 3 − 2x = 11',steps:['兩邊減 3 → −2x = 8。','x 的係數是 −2，兩邊同除以 −2（連負號一起除）。','x = 8 ÷ (−2) = <b>−4</b>。','檢查：3 − 2 × (−4) = 3 + 8 = 11 ✓'],note:'方程式兩邊除以負數，等號不變；只有不等式才要變向。'}])}]);
+
+/* ---- 一元一次不等式 ---- */
+addTabs('A-ineq','乘以 −1',[
+ {label:'解在數線上',w:{init:()=>({op:'>',v:2}),printState:()=>({op:'≤',v:-1}),
+   render(s){const N=svgNL(-6,6);const x=N.X(s.v),right=s.op==='>'||s.op==='≥',filled=s.op==='≥'||s.op==='≤';
+     const ray=`<line x1="${x}" y1="30" x2="${right?410:30}" y2="30" stroke="#d23c3c" stroke-width="4"/><polygon points="${right?'410,24 422,30 410,36':'30,24 18,30 30,36'}" fill="#d23c3c"/><line x1="${x}" y1="30" x2="${x}" y2="50" stroke="#d23c3c" stroke-dasharray="3 3"/><circle cx="${x}" cy="30" r="7" fill="${filled?'#d23c3c':'#fff'}" stroke="#d23c3c" stroke-width="3"/>`;
+     return `<svg viewBox="0 0 440 92" class="wsvg">${N.g}${ray}</svg><p class="wmsg">x ${s.op} ${neg(s.v)}：往${right?'右':'左'}畫；${filled?'有等號，包含 '+neg(s.v)+'，畫<b>實心圓</b>':'沒有等號，不包含 '+neg(s.v)+'，畫<b>空心圓</b>'}。</p>`;},
+   controls(s){return `<div class="wctl">${chips('op',['>','≥','<','≤'],s.op,v=>'x '+v)}</div><div class="wctl">數字：${chips('v',[-3,-1,0,2,4],s.v,neg)}</div>`;},act(s,a,v){if(a==='op')s.op=v;else s.v=+v;}}},
+ {label:'完整解題',w:stepper([{q:'解 −4(x − 1) ≤ −20',steps:['去括號：−4x + 4 ≤ −20。','兩邊減 4：−4x ≤ −24（加減不改變不等號）。','兩邊除以 −4，<b>除以負數，不等號要變向</b>：x ≥ 6。','數線上：在 6 畫實心圓（有等號），往右畫。']}])}]);
+
+/* ---- 乘法公式與因式分解 ---- */
+addTabs('A-poly','(x + b)²',[
+ {label:'(x − b)²',w:stepper([{q:'(x − 3)² = ?',steps:['(x − 3)² = (x − 3)(x − 3)，套用 (a − b)² = a² − 2ab + b²。','a² = x²；2ab = 2 × x × 3 = 6x，前面是減號；b² = 9，平方一定是正的。','所以 (x − 3)² = <b>x² − 6x + 9</b>。'],note:'常見的錯：寫成 x² − 9 或 x² + 9，中間的 −6x 不能漏。'}])},
+ {label:'平方差',w:{init:()=>({b:3}),render(s){const u=22,X=6*u,B=s.b*u,x0=30,y0=15;
+   return `<svg viewBox="0 0 440 ${X+50}" class="wsvg"><rect x="${x0}" y="${y0}" width="${X}" height="${X}" fill="#cfe1f7" stroke="#333"/><rect x="${x0+X-B}" y="${y0+X-B}" width="${B}" height="${B}" fill="#fff" stroke="#333" stroke-dasharray="4 3"/><text x="${x0+X-B/2}" y="${y0+X-B/2+5}" font-size="15" text-anchor="middle">挖掉 ${s.b*s.b}</text>
+   <rect x="${x0+X+40}" y="${y0}" width="${X}" height="${X-B}" fill="#cfe1f7" stroke="#333"/><rect x="${x0+X+40+X}" y="${y0}" width="${B}" height="${X-B}" fill="#f6d7a8" stroke="#333"/>
+   <text x="${x0+X/2}" y="${y0+X+22}" font-size="15" text-anchor="middle">x² − ${s.b*s.b}</text><text x="${x0+X+40+(X+B)/2}" y="${y0+X-B+22}" font-size="15" text-anchor="middle">長 x + ${s.b}，寬 x − ${s.b}</text></svg>
+   <p class="wmsg">邊長 x 的正方形挖掉邊長 ${s.b} 的小正方形，剩下 x² − ${s.b*s.b}。把右邊那條（橘色）剪下移過去，拼成長 x + ${s.b}、寬 x − ${s.b} 的長方形，所以 <b>x² − ${s.b*s.b} = (x + ${s.b})(x − ${s.b})</b>。</p>`;},
+   controls(s){return `<div class="wctl">b = ${chips('b',[1,2,3],s.b)}</div>`;},act(s,a,v){s.b=+v;}}},
+ {label:'因式分解',w:stepper([
+   {label:'x² − 9',q:'因式分解 x² − 9',steps:['只有兩項，而且是相減：想到平方差。','x² = x²，9 = 3²，所以是 x² − 3²。','= <b>(x + 3)(x − 3)</b>。']},
+   {label:'x² + 6x + 9',q:'因式分解 x² + 6x + 9',steps:['三項，頭尾都是平方：x² 和 9 = 3²。','中間 6x 剛好是 2 × x × 3，而且是加號。','= <b>(x + 3)²</b>。']},
+   {label:'x² − 10x + 25',q:'因式分解 x² − 10x + 25',steps:['頭尾是 x² 和 25 = 5²。','中間 10x = 2 × x × 5，是減號。','= <b>(x − 5)²</b>。檢查：展開回去會得到原式。']}])}]);
+
+/* ---- 平方根與根式 ---- */
+addTabs('A-root','化簡根式',[
+ {label:'±√a 和 √a',w:stepper([{q:'16 的平方根是多少？√16 是多少？',steps:['平方後等於 16 的數：4² = 16，(−4)² = 16，有兩個。','所以 16 的平方根是 <b>±4</b>（4 和 −4）。','√16 這個符號只代表「正的」那個平方根，所以 <b>√16 = 4</b>。','負數沒有平方根，因為任何數平方都不會是負的。']}])},
+ {label:'同類方根相加',w:stepper([
+   {label:'√8 + √18',q:'√8 + √18 = ?',steps:['不能寫成 √26！根號裡不能直接相加。','先化簡：√8 = √(4 × 2) = 2√2，√18 = √(9 × 2) = 3√2。','都是「√2」，像 2 個蘋果 + 3 個蘋果：2√2 + 3√2 = <b>5√2</b>。']},
+   {label:'√2 + √3',q:'√2 + √3 可以合併嗎？',steps:['根號裡一個是 2、一個是 3，不是同一種。','就像 1 個蘋果 + 1 個香蕉，不能寫成 2 個什麼。','所以 √2 + √3 <b>不能再合併</b>，答案就寫 √2 + √3。']}])}]);
+
+/* ---- 畢氏定理 ---- */
+addTabs('G-pyth','畢氏定理',[
+ {label:'判斷直角三角形',w:{init:()=>({p:0}),sets:[[5,12,13],[6,8,12],[4,5,6],[9,12,15],[2,3,4]],
+   render(s){const [a,b,c]=this.sets[s.p];const ok=a*a+b*b===c*c;return `<div class="wq">三邊 ${a}、${b}、${c} 可以是直角三角形嗎？</div><p class="wmsg">最長邊是 ${c}。兩短邊平方和：${a}² + ${b}² = ${a*a} + ${b*b} = <b>${a*a+b*b}</b>；最長邊平方：${c}² = <b>${c*c}</b>。${ok?'相等 → <b>是</b>直角三角形。':'不相等 → <b>不是</b>直角三角形。'}</p>`;},
+   controls(s){return `<div class="wctl">${this.sets.map((x,i)=>`<button class="chip" data-act="p" data-v="${i}" aria-pressed="${s.p===i}">${x.join('、')}</button>`).join('')}</div>`;},act(s,a,v){s.p=+v;}}},
+ {label:'特殊直角三角形',w:{init:()=>({k:30}),render(s){const t=s.k===30;
+   const pts=t?'60,190 300,190 60,52':'80,190 240,190 80,30';
+   const lab=t?`<text x="180" y="212" font-size="16" text-anchor="middle">√3</text><text x="40" y="126" font-size="16">1</text><text x="190" y="112" font-size="16" fill="#d23c3c">2</text><text x="250" y="182" font-size="14">30°</text><text x="66" y="80" font-size="14">60°</text>`
+     :`<text x="160" y="212" font-size="16" text-anchor="middle">1</text><text x="60" y="114" font-size="16">1</text><text x="170" y="104" font-size="16" fill="#d23c3c">√2</text><text x="200" y="182" font-size="14">45°</text><text x="86" y="62" font-size="14">45°</text>`;
+   return `<svg viewBox="0 0 440 222" class="wsvg"><polygon points="${pts}" fill="#cfe1f7" stroke="#333" stroke-width="2"/><rect x="${t?60:80}" y="176" width="14" height="14" fill="none" stroke="#333"/>${lab}</svg>
+   <p class="wmsg">${t?'30°-60°-90°：三邊比 <b>1 : √3 : 2</b>。最短邊對 30°，是斜邊的一半；60° 對的邊是最短邊的 √3 倍。':'45°-45°-90°（等腰直角三角形）：三邊比 <b>1 : 1 : √2</b>，斜邊是股長的 √2 倍。'}</p>`;},
+   controls(s){return `<div class="wctl">${chips('k',[30,45],s.k,v=>v===30?'30°-60°-90°':'45°-45°-90°')}</div>`;},act(s,a,v){s.k=+v;}}}]);
+
+/* ---- 十字交乘 ---- */
+addTabs('A-quad','首項是 1',[
+ {label:'首項不是 1',w:stepper([{q:'解 2x² + x − 3 = 0',steps:['十字左邊拆 2x²：<b>2x 和 x</b>；右邊拆 −3：試 <b>3 和 −1</b>。','交叉相乘再相加：2x × (−1) + x × 3 = −2x + 3x = <b>x</b>，和中間項一樣 ✓','橫著讀：(2x + 3)(x − 1) = 0。','2x + 3 = 0 → x = −3/2；x − 1 = 0 → x = 1。答案 <b>1 或 −3/2</b>。'],note:'如果交叉相乘加起來不對，就換一組拆法（例如 −3 和 1，或左右對調）再試。'}])},
+ {label:'提公因式',w:stepper([{q:'解 x² = 4x',steps:['<b>不可以兩邊同除以 x</b>：x 可能是 0，除以 0 沒有意義，會漏掉一個解。','移項讓一邊是 0：x² − 4x = 0。','提出公因式 x：x(x − 4) = 0。','x = 0 或 x − 4 = 0，答案 <b>0 或 4</b>。']}])}]);
+
+/* ---- 三角形與四邊形 ---- */
+addTabs('G-tri','外角定理',[
+ {label:'四邊形的對角線',w:{init:()=>({k:'p'}),render(s){const sh={p:[[60,170],[290,170],[370,50],[140,50]],r:[[80,170],[360,170],[360,50],[80,50]],h:[[220,195],[340,110],[220,25],[100,110]],q:[[150,190],[310,190],[310,30],[150,30]]}[s.k];
+   const [A,B,C,D]=sh;const O=[(A[0]+C[0])/2,(A[1]+C[1])/2];const perp=s.k==='h'||s.k==='q';
+   const tick=(p,q,n)=>{const m=[(p[0]+O[0])/2,(p[1]+O[1])/2];return Array.from({length:n},(_,i)=>`<circle cx="${m[0]+i*7-((n-1)*3.5)}" cy="${m[1]}" r="3" fill="#d23c3c"/>`).join('');};
+   const eqd=s.k==='r'||s.k==='q';
+   const prop={p:'對角線<b>互相平分</b>（O 是兩條對角線的中點）。對角線不一定等長，也不一定垂直。',r:'矩形：對角線互相平分，而且<b>等長</b>（四段都一樣長）。',h:'菱形：對角線互相平分，而且<b>互相垂直</b>。',q:'正方形：對角線互相平分、<b>等長</b>、又<b>互相垂直</b>。'}[s.k];
+   return `<svg viewBox="0 0 440 210" class="wsvg"><polygon points="${sh.map(p=>p.join(',')).join(' ')}" fill="#eef3fb" stroke="#333" stroke-width="2"/><line x1="${A[0]}" y1="${A[1]}" x2="${C[0]}" y2="${C[1]}" stroke="#4f8fd8" stroke-width="2"/><line x1="${B[0]}" y1="${B[1]}" x2="${D[0]}" y2="${D[1]}" stroke="#e39b3b" stroke-width="2"/>
+   ${tick(A,C,1)}${tick(C,A,1)}${eqd?tick(B,D,1)+tick(D,B,1):tick(B,D,2)+tick(D,B,2)}${perp?`<rect x="${O[0]}" y="${O[1]-12}" width="12" height="12" fill="none" stroke="#333" transform="rotate(${s.k==='h'?0:45} ${O[0]} ${O[1]})"/>`:''}<text x="${O[0]+8}" y="${O[1]+18}" font-size="14">O</text></svg>
+   <p class="wmsg">${prop}　紅點個數一樣，代表長度相等。</p>`;},
+   controls(s){return `<div class="wctl">${chips('k',['p','r','h','q'],s.k,v=>({p:'平行四邊形',r:'矩形',h:'菱形',q:'正方形'}[v]))}</div>`;},act(s,a,v){s.k=v;}}}]);
+
+/* ---- 圓的性質 ---- */
+addTabs('G-circle','圓心角與圓周角',[
+ {label:'切線',w:{init:()=>({p:0}),sets:[[5,12,13],[3,4,5],[8,15,17]],
+   render(s){const [r,t,d]=this.sets[s.p];const sc=120/d,O=[110,120],R0=r*sc,P=[O[0]+d*sc,120];const ang=Math.acos(r/d);const T=[O[0]+R0*Math.cos(ang),O[1]-R0*Math.sin(ang)];
+     return `<svg viewBox="0 0 440 210" class="wsvg"><circle cx="${O[0]}" cy="${O[1]}" r="${R0}" fill="none" stroke="#333"/><line x1="${O[0]}" y1="${O[1]}" x2="${P[0]}" y2="${P[1]}" stroke="#333" stroke-dasharray="4 3"/><line x1="${O[0]}" y1="${O[1]}" x2="${T[0]}" y2="${T[1]}" stroke="#4f8fd8" stroke-width="2.5"/><line x1="${T[0]}" y1="${T[1]}" x2="${P[0]}" y2="${P[1]}" stroke="#d23c3c" stroke-width="2.5"/>
+     <circle cx="${O[0]}" cy="${O[1]}" r="3"/><circle cx="${P[0]}" cy="${P[1]}" r="3"/><text x="${O[0]-14}" y="${O[1]+18}" font-size="15">O</text><text x="${P[0]+6}" y="${P[1]+5}" font-size="15">P</text><text x="${T[0]-4}" y="${T[1]-8}" font-size="15">A</text>
+     <text x="${(O[0]+T[0])/2-22}" y="${(O[1]+T[1])/2}" font-size="15" fill="#4f8fd8">${r}</text><text x="${(T[0]+P[0])/2+4}" y="${(T[1]+P[1])/2-6}" font-size="15" fill="#d23c3c">?</text><text x="${(O[0]+P[0])/2}" y="${O[1]+20}" font-size="15">${d}</text></svg>
+     <p class="wmsg">切線 PA 和半徑 OA <b>垂直</b>，所以 △OAP 是直角三角形，斜邊是 OP。切線長 PA = √(${d}² − ${r}²) = √${d*d-r*r} = <b>${t}</b>。</p>`;},
+   controls(s){return `<div class="wctl">${this.sets.map((x,i)=>`<button class="chip" data-act="p" data-v="${i}" aria-pressed="${s.p===i}">半徑 ${x[0]}、OP = ${x[2]}</button>`).join('')}</div>`;},act(s,a,v){s.p=+v;}}}]);
+
+/* ---- 比例式與正比 ---- */
+addTabs('R-prop','正比與反比',[
+ {label:'比例式',w:stepper([
+   {label:'x : 6 = 4 : 3',q:'x : 6 = 4 : 3，x = ?',steps:['外面兩項（外項）是 x 和 3；裡面兩項（內項）是 6 和 4。','外項乘積 = 內項乘積：x × 3 = 6 × 4 = 24。','x = 24 ÷ 3 = <b>8</b>。檢查：8 : 6 = 4 : 3 ✓'],note:'常見的錯：寫成 x × 4 = 6 × 3，乘錯邊。'},
+   {label:'5 : x = 2 : 7',q:'5 : x = 2 : 7，x = ?',steps:['外項是 5 和 7，內項是 x 和 2。','5 × 7 = x × 2，35 = 2x。','x = 35 ÷ 2 = <b>17.5</b>（也可以寫成 35/2）。']}])}]);
+
+/* ---- 異分母分數加減 ---- */
+addTabs('F-addunlike','通分',[
+ {label:'減法與帶分數',w:stepper([
+   {label:'5/6 − 1/4',q:`${F(5,6)} − ${F(1,4)} = ?`,steps:['6 和 4 的最小公倍數是 12，通分成分母 12。',`${F(5,6)} = ${F(10,12)}，${F(1,4)} = ${F(3,12)}。`,`${F(10,12)} − ${F(3,12)} = <b>${F(7,12)}</b>。`]},
+   {label:'2又2/3 − 3/4',q:`2${F(2,3)} − ${F(3,4)} = ?`,steps:[`先把帶分數化成假分數：2${F(2,3)} = ${F('2 × 3 + 2',3)} = ${F(8,3)}。`,`通分（公倍數 12）：${F(8,3)} = ${F(32,12)}，${F(3,4)} = ${F(9,12)}。`,`${F(32,12)} − ${F(9,12)} = ${F(23,12)} = <b>1${F(11,12)}</b>。`]}])}]);
+
+/* ---- 分數乘除 ---- */
+addTabs('F-muldiv','乘法',[
+ {label:'除法',w:{init:()=>({p:0}),sets:[[3,4,1,8],[3,4,3,8],[1,2,1,6],[3,4,5,8]],
+   render(s){const [a,b,c,d]=this.sets[s.p];const W=360,x0=40,tot=a/b,u=c/d,L=W;const q=div(R(a,b),R(c,d));const full=Math.floor(q.n/q.d);let g=`<rect x="${x0}" y="20" width="${L}" height="30" fill="#fff" stroke="#999"/><rect x="${x0}" y="20" width="${L*tot}" height="30" fill="#cfe1f7" stroke="#333"/><text x="${x0+L*tot+6}" y="40" font-size="15">${a}/${b}</text>`;
+     for(let i=0;i<Math.ceil(tot/u-1e-9);i++){const w=Math.min(u,tot-i*u)*L;g+=`<rect x="${x0+i*u*L}" y="62" width="${w}" height="26" fill="${i<full?'#f6d7a8':'#fbe9cf'}" stroke="#333" ${i<full?'':'stroke-dasharray="4 3"'}/>`;}
+     return `<svg viewBox="0 0 440 100" class="wsvg">${g}</svg><p class="wmsg">${F(a,b)} ÷ ${F(c,d)} 問的是「${F(a,b)} 裡面有幾個 ${F(c,d)}」：橘色每段是 ${F(c,d)}，可以放 ${full} 段${q.n%q.d?`，還多出 ${F(q.n%q.d,q.d)} 段`:''}，所以答案是 <b>${mixh(q)}</b>。算法：${F(a,b)} × ${F(d,c)}（乘以倒數）= ${fh(q)}。</p>`;},
+   controls(s){return `<div class="wctl">${this.sets.map((x,i)=>`<button class="chip" data-act="p" data-v="${i}" aria-pressed="${s.p===i}">${x[0]}/${x[1]} ÷ ${x[2]}/${x[3]}</button>`).join('')}</div>`;},act(s,a,v){s.p=+v;}}},
+ {label:'帶分數',w:stepper([{q:`1${F(1,2)} × ${F(3,5)} = ?`,steps:[`帶分數先化成假分數：1${F(1,2)} = ${F(3,2)}。`,`${F(3,2)} × ${F(3,5)}：分子乘分子、分母乘分母 = ${F(9,10)}。`,'答案 <b>'+F(9,10)+'</b>。'],note:'帶分數不能「整數乘整數、分數乘分數」分開算。'}])}]);
+
+/* ---- 分數的意義與約分 ---- */
+addTabs('F-equiv','擴分',[
+ {label:'約分',w:stepper([{q:`把 ${F(24,36)} 約分成最簡分數`,steps:[`分子分母同除以 2：${F(12,18)}。`,`再同除以 2：${F(6,9)}。`,`再同除以 3：${F(2,3)}。2 和 3 只剩公因數 1，是<b>最簡分數</b>。`,`更快的方法：直接除以最大公因數 12，${F(24,36)} = <b>${F(2,3)}</b>。`]}])},
+ {label:'假分數與帶分數',w:{init:()=>({p:0}),sets:[[17,5],[7,3],[11,4]],render(s){const [n,d]=this.sets[s.p];const w=Math.floor(n/d),r=n%d,cw=34;let g='';
+   for(let k=0;k<Math.ceil(n/d);k++)for(let i=0;i<d;i++){const on=k*d+i<n;g+=`<rect x="${20+k*(d*cw+14)+i*cw}" y="20" width="${cw}" height="34" fill="${on?(k<w?'#a9c9ef':'#f6d7a8'):'#fff'}" stroke="#333"/>`;}
+   return `<svg viewBox="0 0 ${Math.max(440,40+Math.ceil(n/d)*(d*cw+14))} 70" class="wsvg">${g}</svg><p class="wmsg">${F(n,d)} 是 ${n} 個 ${F(1,d)}。每 ${d} 個湊成 1 個整體：${n} ÷ ${d} = ${w} 餘 ${r}，所以 ${F(n,d)} = <b>${w}${F(r,d)}</b>（藍色是整個的，橘色是剩下的）。反過來：${w}${F(r,d)} = ${F(`${w} × ${d} + ${r}`,d)} = ${F(n,d)}。</p>`;},
+   controls(s){return `<div class="wctl">${this.sets.map((x,i)=>`<button class="chip" data-act="p" data-v="${i}" aria-pressed="${s.p===i}">${x[0]}/${x[1]}</button>`).join('')}</div>`;},act(s,a,v){s.p=+v;}}}]);
+
+/* ---- 長度單位換算 ---- */
+addTabs('M-len','大換小',[
+ {label:'小換大',w:stepper([
+   {label:'130 公分',q:'130 公分 = 幾公尺？',steps:['1 公尺 = 100 公分，小單位換大單位，數字會變小，用除法。','130 ÷ 100 = 1.3。','130 公分 = <b>1.3 公尺</b>（也就是 1 公尺 30 公分）。']},
+   {label:'2500 公尺',q:'2500 公尺 = 幾公里？',steps:['1 公里 = 1000 公尺，用除法。','2500 ÷ 1000 = 2.5。','2500 公尺 = <b>2.5 公里</b>。']},
+   {label:'85 公釐',q:'85 公釐 = 幾公分？',steps:['1 公分 = 10 公釐，用除法。','85 ÷ 10 = 8.5。','85 公釐 = <b>8.5 公分</b>。']}])}]);
+
+/* ---- 速率 ---- */
+addTabs('R-rate','求距離',[
+ {label:'求時間',w:stepper([{q:'甲地到乙地 150 公里，汽車時速 60 公里，要幾小時？',steps:['時速 60 公里：每 1 小時走 60 公里。','150 公里裡面有幾個 60 公里？時間 = 距離 ÷ 速率。','150 ÷ 60 = <b>2.5 小時</b>（2 小時 30 分）。']}])},
+ {label:'單位換算',w:stepper([
+   {label:'分速 → 時速',q:'分速 250 公尺 = 時速幾公里？',steps:['1 小時 = 60 分鐘，所以 1 小時走 250 × 60 = 15000 公尺。','15000 公尺 = 15 公里。','分速 250 公尺 = <b>時速 15 公里</b>。']},
+   {label:'時速 → 分速',q:'時速 72 公里 = 分速幾公尺？',steps:['72 公里 = 72000 公尺。','1 小時有 60 分鐘，每分鐘走 72000 ÷ 60 = 1200 公尺。','時速 72 公里 = <b>分速 1200 公尺</b>。']}])}]);
+
+/* ---- 整數除法 ---- */
+addTabs('I-div','平分與餘數',[
+ {label:'直式除法',w:stepper([
+   {label:'635 ÷ 6',q:'635 ÷ 6 = ?',steps:['從最高位開始：6 ÷ 6 = 1，商的百位寫 1。','下一位 3：3 ÷ 6 不夠除，<b>商的十位寫 0</b>，3 留著。','和下一位合起來 35：35 ÷ 6 = 5 餘 5，商的個位寫 5。','答案 <b>105 餘 5</b>。檢查：105 × 6 + 5 = 635 ✓'],note:'某一位不夠除時，商一定要補 0，不然會寫成 15 餘 5。'},
+   {label:'660 ÷ 3',q:'660 ÷ 3 = ?',steps:['6 ÷ 3 = 2，商的百位寫 2。','6 ÷ 3 = 2，商的十位寫 2。','0 ÷ 3 = 0，<b>商的個位寫 0</b>，不能省略。','答案 <b>220</b>。']}])},
+ {label:'至少、最多',w:stepper([
+   {label:'至少幾輛車',q:'49 位學生，每輛車最多坐 4 人，至少要幾輛車？',steps:['49 ÷ 4 = 12 餘 1。','12 輛車坐滿 48 人，還剩 1 人也要坐車，要再多 1 輛。','所以至少要 <b>13 輛</b>（有餘數就要加 1）。']},
+   {label:'最多裝幾盒',q:'49 顆蘋果，每盒裝 4 顆，最多可以裝滿幾盒？',steps:['49 ÷ 4 = 12 餘 1。','剩下的 1 顆裝不滿一盒。','所以最多裝滿 <b>12 盒</b>（餘數捨去）。']}])}],
+ ['題目問「至少要幾個」時，有餘數就要多加 1；問「最多可以裝滿幾個」時，餘數捨去。']);
+
+/* ---- 時間的計算 ---- */
+addTabs('M-time','往後算',[
+ {label:'往回推、借位',w:stepper([
+   {label:'往回推',q:'下午 1:20 的 45 分鐘前是幾點幾分？',steps:['1:20 減 45 分，20 分不夠減。','向小時借 1 小時 = 60 分：1:20 = 0:80，也就是中午 12 點 80 分。','80 − 45 = 35，答案 <b>中午 12:35</b>。']},
+   {label:'經過多久',q:'從上午 9:50 到上午 11:15，經過多久？',steps:['先湊到整點：9:50 → 10:00，經過 10 分。','10:00 → 11:00，經過 1 小時；11:00 → 11:15，再 15 分。','合起來 1 小時 25 分 = <b>85 分鐘</b>。']}])}]);
+
+/* ---- 整數乘法 ---- */
+addTabs('I-mul','拆開乘',[
+ {label:'交換律',w:{init:()=>({rot:false}),render(s){const r=s.rot?6:4,c=s.rot?4:6,u=26;let g='';for(let i=0;i<r;i++)for(let j=0;j<c;j++)g+=`<circle cx="${30+j*u}" cy="${24+i*u}" r="9" fill="${i%2?'#7fa9db':'#a9c9ef'}"/>`;
+   return `<svg viewBox="0 0 440 ${30+6*u}" class="wsvg">${g}</svg><p class="wmsg">${r} 排、每排 ${c} 個：${r} × ${c} = 24。把圖轉過來，變成 ${c} 排、每排 ${r} 個，個數一樣多，所以 <b>4 × 6 = 6 × 4</b>。</p>`;},
+   controls(s){return `<div class="wctl"><button class="chip big" data-act="r">把圖轉 90 度</button></div>`;},act(s){s.rot=!s.rot;}}}]);
+
+/* ---- 三角形面積 ---- */
+addTabs('M-tri','三角形 = 長方形一半',[
+ {label:'由面積反推',w:stepper([{q:'三角形面積 36 平方公分，底 9 公分，高是多少？',steps:['面積 = 底 × 高 ÷ 2，所以 底 × 高 = 面積 × 2 = 72。','高 = 72 ÷ 底 = 72 ÷ 9 = <b>8 公分</b>。','檢查：9 × 8 ÷ 2 = 36 ✓']}])},
+ {label:'梯形',w:{init:()=>({a:3,b:7,h:4}),render(s){const u=26,x0=60,y0=20,H=s.h*u,B=s.b*u,A=s.a*u,off=(B-A)/2;
+   return `<svg viewBox="0 0 440 ${H+60}" class="wsvg"><polygon points="${x0},${y0+H} ${x0+B},${y0+H} ${x0+off+A},${y0} ${x0+off},${y0}" fill="#eef3fb" stroke="#333" stroke-width="2"/><polygon points="${x0},${y0+H} ${x0+B},${y0+H} ${x0+off},${y0}" fill="#cfe1f7" opacity=".8"/><line x1="${x0+off}" y1="${y0}" x2="${x0+B}" y2="${y0+H}" stroke="#d23c3c" stroke-width="2" stroke-dasharray="5 4"/>
+   <text x="${x0+off+A/2}" y="${y0-4}" font-size="15" text-anchor="middle">上底 ${s.a}</text><text x="${x0+B/2}" y="${y0+H+20}" font-size="15" text-anchor="middle">下底 ${s.b}</text><text x="${x0+B+10}" y="${y0+H/2}" font-size="15">高 ${s.h}</text></svg>
+   <p class="wmsg">沿紅色虛線切成兩個三角形：藍色 ${s.b} × ${s.h} ÷ 2、白色 ${s.a} × ${s.h} ÷ 2，加起來 = (${s.a} + ${s.b}) × ${s.h} ÷ 2 = <b>${(s.a+s.b)*s.h/2}</b>。所以梯形面積 =（上底 + 下底）× 高 ÷ 2。</p>`;},
+   controls(s){return `<div class="wctl">上底：${chips('a',[2,3,4],s.a)}　下底：${chips('b',[6,7,8],s.b)}　高：${chips('h',[3,4,5],s.h)}</div>`;},act(s,a,v){s[a]=+v;}}}],
+ ['梯形可以切成兩個三角形：梯形面積 =（上底 + 下底）× 高 ÷ 2。']);
+
+/* ---- 長方體體積 ---- */
+addTabs('M-vol','疊小方塊',[
+ {label:'容量與水深',w:stepper([{q:'長 20、寬 15 公分的魚缸，倒入 3 公升的水，水深幾公分？',steps:['1 公升 = 1000 立方公分，3 公升 = 3000 立方公分。','水的形狀也是長方體：體積 = 底面積 × 水深。','底面積 = 20 × 15 = 300 平方公分。','水深 = 3000 ÷ 300 = <b>10 公分</b>。']}])}]);
+
+/* ---- 基準量與比較量 ---- */
+addTabs('R-base','線段圖',[
+ {label:'打折',w:stepper([
+   {label:'求售價',q:'原價 800 元打 75 折，售價多少元？',steps:['打 75 折 = 售價是原價的 75/100（打 8 折 = 80/100）。','原價是基準量：800 × 75/100 = 600。','售價 <b>600 元</b>。']},
+   {label:'求原價',q:'打 6 折後賣 180 元，原價多少元？',steps:['打 6 折：售價是原價的 6/10，原價是基準量（10 份）。','180 元是 6 份，一份 = 180 ÷ 6 = 30 元。','原價 10 份 = <b>300 元</b>。檢查：300 × 6/10 = 180 ✓']}])}],
+ ['打 x 折 = 售價是原價的 x/10（打 75 折 = 75/100），原價是基準量。']);
+
+/* ---- 圓周長與圓面積 ---- */
+addTabs('M-circle','半徑',[
+ {label:'直徑與半圓',w:stepper([
+   {label:'給直徑',q:'直徑 10 公分的圓，面積是多少？（圓周率 3.14）',steps:['面積公式用的是<b>半徑</b>：直徑 10 → 半徑 5。','5 × 5 × 3.14 = 78.5。','面積 <b>78.5 平方公分</b>。（常見的錯：用 10 × 10 × 3.14）']},
+   {label:'半圓',q:'直徑 10 公分的半圓，面積和周長各是多少？',steps:['半圓面積 = 圓面積 ÷ 2 = 78.5 ÷ 2 = <b>39.25 平方公分</b>。','半圓的周長 = 圓周長的一半 + 直徑。','= 10 × 3.14 ÷ 2 + 10 = 15.7 + 10 = <b>25.7 公分</b>（直徑那條邊不能漏）。']}])}],
+ ['半圓面積 = 圓面積 ÷ 2；半圓周長 = 圓周長 ÷ 2 + 直徑。']);
+
+/* ---- 坐標與直線 ---- */
+addTabs('N-coord','象限與 y 軸交點',[
+ {label:'和 x 軸的交點',w:stepper([{q:'直線 y = −3x + 6 和 x 軸的交點？',steps:['在 x 軸上的點，y 一定是 0。','令 y = 0：0 = −3x + 6，3x = 6，x = 2。','交點是 <b>(2, 0)</b>。（和 y 軸的交點則是令 x = 0，得 (0, 6)。）']}])}]);
+
+/* ---- 等差數列 ---- */
+addTabs('N-seq','第 n 項與和',[
+ {label:'求項數',w:stepper([{q:'等差數列 3, 7, 11, …, 43，共有幾項？',steps:['公差 d = 7 − 3 = 4。','從 3 到 43 增加了 40，等於跳了 40 ÷ 4 = 10 次。','跳 10 次會經過 10 + 1 = <b>11 項</b>（像種樹，10 段有 11 棵）。']}])}]);
+
+/* ---- 相似形 ---- */
+addTabs('G-sim','放大倍數',[
+ {label:'由面積反推邊長',w:stepper([{q:'兩個相似三角形面積比 9 : 25，對應邊長比是多少？',steps:['面積比 = 邊長比的平方。','9 = 3²，25 = 5²。','邊長比 = <b>3 : 5</b>（開根號）。']}])}]);
+
+/* ---- 三角形的心 ---- */
+addTabs('G-center','三種心',[
+ {label:'重心 2 : 1',w:{init:()=>({}),render(){const A=[200,20],B=[60,190],C=[380,190],M=[(B[0]+C[0])/2,190],G=[(A[0]+B[0]+C[0])/3,(A[1]+B[1]+C[1])/3];
+   return `<svg viewBox="0 0 440 205" class="wsvg"><polygon points="${A} ${B} ${C}" fill="#eef3fb" stroke="#333" stroke-width="2"/><line x1="${A[0]}" y1="${A[1]}" x2="${G[0]}" y2="${G[1]}" stroke="#4f8fd8" stroke-width="4"/><line x1="${G[0]}" y1="${G[1]}" x2="${M[0]}" y2="${M[1]}" stroke="#e39b3b" stroke-width="4"/><circle cx="${G[0]}" cy="${G[1]}" r="6" fill="#d23c3c"/>
+   <text x="${(A[0]+G[0])/2+8}" y="${(A[1]+G[1])/2}" font-size="16" fill="#4f8fd8">2 份</text><text x="${(G[0]+M[0])/2+8}" y="${(G[1]+M[1])/2+4}" font-size="16" fill="#c27a12">1 份</text><text x="${G[0]+10}" y="${G[1]+4}" font-size="15">G</text></svg>
+   <p class="wmsg">中線從頂點連到對邊中點。重心 G 把中線分成 <b>2 : 1</b>：頂點到 G 是 2 份，G 到中點是 1 份。中線長 9 → 頂點到重心 6、重心到中點 3。</p>`;},controls(){return '';},act(){}}},
+ {label:'直角三角形的外心',w:{init:()=>({}),render(){const A=[80,180],B=[340,180],C=[80,40],O=[(B[0]+C[0])/2,(B[1]+C[1])/2],R0=Math.hypot(B[0]-C[0],B[1]-C[1])/2;
+   return `<svg viewBox="0 ${Math.round(O[1]-R0-8)} 440 ${Math.round(2*R0+16)}" class="wsvg"><circle cx="${O[0]}" cy="${O[1]}" r="${R0}" fill="none" stroke="#4f8fd8" stroke-dasharray="5 4"/><polygon points="${A} ${B} ${C}" fill="#eef3fb" stroke="#333" stroke-width="2"/><rect x="80" y="166" width="14" height="14" fill="none" stroke="#333"/><circle cx="${O[0]}" cy="${O[1]}" r="6" fill="#d23c3c"/><text x="${O[0]+10}" y="${O[1]-6}" font-size="15">外心</text></svg>
+   <p class="wmsg">直角三角形的外心剛好在<b>斜邊的中點</b>，外接圓的半徑 = 斜邊 ÷ 2。兩股 6、8 → 斜邊 10 → 半徑 5。</p>`;},controls(){return '';},act(){}}}]);
+
 const TIERS=['基礎','進階','挑戰'];
 function makeQ(mid,tier,seed){const g=MOD[mid].tiers[tier];const q=g(rng(seed));q.tier=tier;q.seed=seed;
   if(q.mc){q.check=i=>({ok:+i===q.ans});}return q;}

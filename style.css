@@ -40,3 +40,15 @@ input,textarea,select{font:inherit;font-size:16px;color:var(--ink);background:va
 .ptab{border-collapse:collapse;font-size:16px;background:#fff;color:#111}.ptab th,.ptab td{border:1px solid #c9d0db;padding:6px 12px;text-align:center}.ptab th{background:#eef3fb}
 @media(pointer:coarse){.chip{min-height:44px;padding:6px 14px}.btn{min-height:48px}}
 @media(max-width:600px){.card{padding:14px}.wsvg{border-radius:6px}}
+
+/* 圖解分頁與逐步示範（2026/11/30） */
+.wtabs{display:flex;flex-wrap:wrap;gap:4px;margin-bottom:10px;border-bottom:1px solid var(--line)}
+.wtab{font:inherit;font-size:15px;border:0;background:none;color:var(--mute);padding:8px 12px;border-bottom:3px solid transparent;cursor:pointer;min-height:40px}
+.wtab[aria-selected=true]{color:var(--ink);border-color:var(--acc);font-weight:700}
+.wq{font-size:19px;font-weight:700;margin:4px 0 8px}
+.wsteps{display:flex;flex-direction:column;gap:6px}.wst{display:flex;gap:8px;align-items:flex-start;font-size:16px;line-height:1.7;background:var(--soft);border-radius:8px;padding:8px 10px}
+.stn{flex:none;display:inline-grid;place-items:center;width:24px;height:24px;border-radius:50%;background:var(--acc);color:light-dark(#fff,#0d1520);font-size:13px;margin-top:2px}
+.tokrow{font-size:16px;line-height:2.2}
+.tok{display:inline-block;min-width:24px;padding:2px 0;margin:1px;border-radius:5px;text-align:center;color:#111}
+.grp{display:inline-block;border:2px dashed var(--line);border-radius:8px;padding:0 4px}
+@media(pointer:coarse){.wtab{min-height:44px}}
