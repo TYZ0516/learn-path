@@ -117,6 +117,23 @@ function built(){return routeAll().filter(m=>L.MOD[m]);}
 const lowOpen=m=>L.CAT[m].grade<(me.start??0);
 function nextOpen(){return built().find(m=>!lowOpen(m)&&prog[m]?.status!=='done')||null;}
 function extras(){const all=routeAll();return L.CATALOG.filter(c=>c.grade<(me.start??0)&&L.MOD[c.id]&&!all.includes(c.id)).map(c=>c.id);}
+/* 我的試卷檢討：錯與不會的題目，依年級分組 */
+function canOpen(m){if(!L.MOD[m])return false;if(PREVIEW||prog[m]?.status==='done'||extras().includes(m))return true;return routeAll().includes(m)&&(lowOpen(m)||m===nextOpen());}
+function reviewCard(){
+  const st=me.s||'';if(!st)return '';const D=me.d||{};
+  const nw=[...st].filter(x=>x==='w').length,ni=[...st].filter(x=>x==='i').length,nc=[...st].filter(x=>x==='c').length;
+  let last=0;for(let q=1;q<=65;q++)if(st[q-1]&&st[q-1]!=='b')last=q;
+  const items=[];for(let q=1;q<=65;q++)if(st[q-1]==='w'||st[q-1]==='i')items.push(q);
+  const byG={};items.forEach(q=>{const g=L.BANDS.findIndex(b=>q>=b[0]&&q<=b[1]);(byG[g]=byG[g]||[]).push(q);});
+  const one=q=>{const v=D[q]||{},m=L.Q2M[q],idk=st[q-1]==='i';
+    return `<div class="rvq"><div class="row" style="justify-content:space-between;gap:8px"><b>第 ${q} 題${v.t?'　'+esc(v.t):''}</b><span class="tag ${idk?'':'bad'}">${idk?'不會':'錯'}</span></div>
+     ${idk?'':`<div>你的答案：<b>${esc(v.a||'（看不清楚）')}</b></div>`}
+     ${v.k?`<div>正確答案：<b class="okc">${esc(v.k)}</b></div>`:''}
+     ${!idk&&v.e?`<div class="mute">錯在哪裡：${esc(v.e)}</div>`:''}
+     ${m&&L.CAT[m]?`<div style="margin-top:4px">${canOpen(m)?`<button class="btn" data-m="${m}">到「${esc(L.CAT[m].name)}」練習</button>`:`<span class="mute">對應關卡：${esc(L.CAT[m].name)}（${prog[m]?.status==='done'?'已完成':'在路線上，輪到時會解鎖'}）</span>`}</div>`:''}</div>`;};
+  return `<details class="card rvcard"><summary><b>我的試卷檢討</b><span class="mute">　答對 ${nc} 題・錯 ${nw} 題・不會 ${ni} 題（點開來看）</span></summary>
+   ${items.length?Object.keys(byG).map(Number).sort((a,b)=>a-b).map(g=>`<h4>${L.GN[g]}（${byG[g].length} 題）</h4>${byG[g].map(one).join('')}`).join(''):'<p>沒有錯的題目，很棒！</p>'}
+   ${last<65?`<p class="mute">第 ${last} 題之後是時間內還沒寫到的題目，不算錯，之後的關卡會慢慢學到。</p>`:''}</details>`;}
 function showHome(){
   cur=null;const nx=PREVIEW?null:nextOpen();const doneN=built().filter(m=>prog[m]?.status==='done').length;
   app.innerHTML=(PREVIEW?`<div class="card"><div class="hello">老師預覽模式</div><p style="margin:6px 0 0">${built().length} 個關卡全部開放，可以不照順序點進去看；練習的三層和出場券也可以直接切換。這裡的作答<b>不會儲存</b>，也不會出現在學生紀錄裡。</p></div>
@@ -124,6 +141,7 @@ function showHome(){
    <div class="ladder">${(me.bands||[]).map((b,g)=>`<div class="${b[2]?'lp':'lf'} ${g===me.start?'start':''}">${L.GN[g]}<br>${b[0]}/${b[1]}</div>`).join('')}</div>
    <p class="mute">綠色是測驗已經通過的年級，紅框是你的起點。已完成 ${doneN} / ${built().length} 個關卡。</p>
    ${me.start>0?`<p style="margin:6px 0 0">${me.start>=9?'所有關卡都可以自由點開練習。':`${L.GN[me.start-1]}以下的關卡隨時可以點開練習；從起點「${esc(L.GN[me.start])}」開始的關卡，要完成上一關才會解鎖。`}</p>`:''}</div>
+   ${reviewCard()}
    <h3 style="margin-top:22px">我的學習路線</h3>`)+`
    <ol class="path">${routeAll().map((m,i)=>{const c=L.CAT[m],has=!!L.MOD[m],p=prog[m];const done=p?.status==='done';const open=has&&(PREVIEW||done||lowOpen(m)||m===nx);
      return `<li class="${done?'done':m===nx?'now':''} ${!has?'off':''}"><span class="n">${done?'✓':i+1}</span>

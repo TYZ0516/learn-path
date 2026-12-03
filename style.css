@@ -52,3 +52,13 @@ input,textarea,select{font:inherit;font-size:16px;color:var(--ink);background:va
 .tok{display:inline-block;min-width:24px;padding:2px 0;margin:1px;border-radius:5px;text-align:center;color:#111}
 .grp{display:inline-block;border:2px dashed var(--line);border-radius:8px;padding:0 4px}
 @media(pointer:coarse){.wtab{min-height:44px}}
+
+/* 我的試卷檢討 */
+.rvcard{margin-top:14px}
+.rvcard summary{cursor:pointer;list-style:revert;padding:2px 0}
+.rvcard h4{margin:14px 0 6px;font-size:15px}
+.rvq{border-top:1px solid #e5e5e5;padding:8px 0;line-height:1.6;word-break:break-word}
+.rvq .tag.bad{background:#fde8e8;color:#b42318}
+.rvq .okc{color:#1a7f37}
+.rvq .row{flex-wrap:nowrap;align-items:flex-start}
+.rvq .row .tag{flex:none}

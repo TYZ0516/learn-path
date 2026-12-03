@@ -1271,6 +1271,8 @@ function makeQ(mid,tier,seed){const g=MOD[mid].tiers[tier];const q=g(rng(seed));
 /* 由判定系統匯出的一位學生 → 學習系統的學生資料 */
 function record(x){const seat=String(x.seat||'').replace(/\D/g,'');const st=String(x.s||'').slice(0,65).padEnd(65,'b');
   if(!seat||!/^[cwib]+$/.test(st))return null;const r=route(st);
-  return{seat,name:String(x.name||'').slice(0,20),s:st,start:r.diag.start,startLabel:r.diag.startLabel,route:r.route,miss:r.miss,bands:r.diag.bands.map(b=>[b.c,b.n,b.pass?1:0]),importedAt:new Date().toISOString()};}
+  return{seat,name:String(x.name||'').slice(0,20),s:st,start:r.diag.start,startLabel:r.diag.startLabel,route:r.route,miss:r.miss,bands:r.diag.bands.map(b=>[b.c,b.n,b.pass?1:0]),last:r.diag.last,d:cleanD(x.d,st),importedAt:new Date().toISOString()};}
+/* 試卷檢討資料：只收錯與不會的題目，欄位長度設上限 */
+function cleanD(d,st){const o={};if(!d||typeof d!=='object')return o;for(const k of Object.keys(d)){const q=+k;if(!(q>=1&&q<=65)||!'wi'.includes(st[q-1]))continue;const v=d[k]||{};o[q]={t:String(v.t||'').slice(0,80),k:String(v.k||'').slice(0,60),a:String(v.a||'').slice(0,60),e:String(v.e||'').slice(0,200)};}return o;}
 window.Learn={record,PRE,parseLin,GN,BANDS,CATALOG,CAT,Q2M,MOD,TIERS,diagnose,route,makeQ,rng,F,gcd};
 })();
