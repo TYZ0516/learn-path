@@ -226,14 +226,54 @@ function selPanel(){
       <h4>已開放（學習路線上）</h4><div class="uchks">${g.open.map(m=>chk(seat,m,g)).join('')||'<span class="mute">沒有</span>'}</div>
       ${g.extra.length?`<h4>已開放（低年級、不在路線上）</h4><div class="uchks">${g.extra.map(m=>chk(seat,m,g)).join('')}</div>`:''}
       ${g.locked.length?`<details class="lk"><summary>還沒開放的單元（${g.locked.length} 個，可以當預習）</summary><div class="uchks">${g.locked.map(m=>chk(seat,m,g)).join('')}</div></details>`:''}</details>`;}).join('')}</div>`;}
+/* ---------- 一次匯出（12/04）：每位學生一個 PDF，放進「資料夾名稱」資料夾 ----------
+   Chrome／Edge 電腦版：選一個位置，直接在裡面建立資料夾並寫入檔案；其他瀏覽器：下載同樣結構的 ZIP。
+   檔名「01 王小明.pdf」（座號補兩位）。只匯出學生卷，沒勾單元的學生跳過。 */
+let pkFolder='';
+const LIBS={h2c:'https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js',pdf:'https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js',zip:'https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js'};
+const loadJS=src=>new Promise((ok,no)=>{if(document.querySelector(`script[src="${src}"]`))return ok();const t=document.createElement('script');t.src=src;t.onload=ok;t.onerror=()=>no(new Error('載入失敗：'+src));document.head.appendChild(t);});
+const safeName=x=>String(x).replace(/[\\/:*?"<>|\u0000-\u001f]/g,'').trim();
+const fileName=seat=>`${String(seat).padStart(2,'0')} ${safeName(students[seat].name)}.pdf`;
+/* 把一位學生的練習卷畫成 A4 PDF：內容寬 182mm、每頁高 269mm（邊界 14mm），只在題目或單元之間換頁 */
+async function sheetPDF(seat){const r=sheet(seat);if(!r)return null;
+  const W=688,H=Math.floor(W*269/182);
+  const box=document.createElement('div');box.style.cssText=`position:fixed;left:-10000px;top:0;width:${W}px;background:#fff`;box.innerHTML=`<div class="pk">${r.html}</div>`;document.body.appendChild(box);
+  try{await document.fonts?.ready;const top0=box.getBoundingClientRect().top,total=Math.ceil(box.scrollHeight);
+    const cuts=new Set([total]);box.querySelectorAll('.blk').forEach(b=>{cuts.add(Math.floor(b.getBoundingClientRect().top-top0));
+      const qs=[...b.querySelectorAll('.q')];const first=qs.length?qs[0].getBoundingClientRect().top:0;qs.forEach(q=>{const t=q.getBoundingClientRect().top;if(t>first+1)cuts.add(Math.floor(t-top0));});});
+    const cs=[...cuts].sort((a,b)=>a-b);const canvas=await window.html2canvas(box,{scale:2,backgroundColor:'#fff',windowWidth:W});
+    const {jsPDF}=window.jspdf;const doc=new jsPDF({unit:'mm',format:'a4'});let y=0,pg=0;
+    while(y<total-2){let end=cs.filter(c=>c>y+10&&c<=y+H).pop();if(end==null)end=Math.min(y+H,total);
+      const h=end-y,pc=document.createElement('canvas');pc.width=canvas.width;pc.height=Math.ceil(h*2);const cx=pc.getContext('2d');cx.fillStyle='#fff';cx.fillRect(0,0,pc.width,pc.height);cx.drawImage(canvas,0,-y*2);
+      if(pg++)doc.addPage();doc.addImage(pc.toDataURL('image/jpeg',.9),'JPEG',14,14,182,h*182/W);y=end;}
+    return doc.output('blob');}
+  finally{box.remove();}}
+async function exportAll(seats){const st=$('#pkst');const btn=$('#pkex');const folder=safeName($('#pkfd').value)||String(dayCode());pkFolder=folder;
+  const list=seats.filter(s=>students[s]&&orderedSel(s).length),skip=seats.filter(s=>students[s]&&!orderedSel(s).length);
+  if(!list.length){st.textContent='沒有學生勾選單元，沒有可以匯出的練習卷。';return;}
+  let dir=null;
+  if(window.showDirectoryPicker){try{const root=await window.showDirectoryPicker({id:'learn-pk',mode:'readwrite',startIn:'documents'});dir=await root.getDirectoryHandle(folder,{create:true});}
+    catch(e){if(e?.name==='AbortError'){st.textContent='已取消匯出。';return;}dir=null;}}
+  btn.disabled=true;
+  try{st.textContent='載入產生 PDF 的工具…';await loadJS(LIBS.h2c);await loadJS(LIBS.pdf);if(!dir)await loadJS(LIBS.zip);
+    const zip=dir?null:new JSZip(),zf=zip?zip.folder(folder):null;let done=0;
+    for(const s of list){st.textContent=`正在產生 ${done+1} / ${list.length}：${fileName(s)}`;const blob=await sheetPDF(s);if(!blob)continue;
+      if(dir){const fh=await dir.getFileHandle(fileName(s),{create:true});const w=await fh.createWritable();await w.write(blob);await w.close();}else zf.file(fileName(s),blob);
+      done++;}
+    if(zip){st.textContent='壓縮中…';const z=await zip.generateAsync({type:'blob'});const a=document.createElement('a');a.href=URL.createObjectURL(z);a.download=folder+'.zip';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),60000);}
+    st.textContent=`完成：${done} 份${dir?`已存進「${folder}」資料夾`:`已下載 ${folder}.zip（解壓縮後就是「${folder}」資料夾）`}。${skip.length?`沒有勾選單元而跳過：${skip.map(s=>s+' 號').join('、')}。`:''}`;}
+  catch(e){st.textContent='匯出失敗：'+(e?.message||e)+'。請確認網路連線（第一次匯出要下載產生 PDF 的工具），再試一次。';}
+  finally{btn.disabled=false;}}
 function printPackets(seats){pkSeats=seats;if(seats.length===1)pkOpen.add(seats[0]);
   const draw=()=>{
     $('#print').innerHTML=`<div class="pbar"><label>預設勾選：最近 <select id="pkd">${[3,7,14,30].map(d=>`<option ${d===pkDays?'selected':''}>${d}</option>`).join('')}</select> 天完成的＋正在學的</label>
     <button class="btn ${pkMode==='sheet'?'p':''}" id="pms">學生練習卷</button><button class="btn ${pkMode==='key'?'p':''}" id="pmk">教師答案頁</button>
     <button class="btn p" id="pp">${pkMode==='key'?'另存答案 PDF':'列印 / 另存 PDF'}</button><button class="btn" id="pb">返回後台</button>
+    ${pkMode==='sheet'?`<span class="row" style="gap:6px;align-items:center"><label>資料夾名稱 <input id="pkfd" value="${esc(pkFolder||String(dayCode()))}" style="width:130px"></label><button class="btn p" id="pkex">一次匯出（每人一個 PDF）</button></span>`:''}
     <span class="mute" id="pkst"></span></div>${selPanel()}<div id="pkout"></div>`;
     renderPacket(seats);
     $('#pkd').onchange=e=>{pkDays=+e.target.value;draw();};$('#pms').onclick=()=>{pkMode='sheet';draw();};$('#pmk').onclick=()=>{pkMode='key';draw();};
+    if($('#pkex')){$('#pkfd').oninput=e=>{pkFolder=e.target.value;};$('#pkex').onclick=()=>exportAll(seats);}
     $('#pp').onclick=()=>{try{window.print();}catch{}};$('#pb').onclick=()=>{document.body.classList.remove('printmode');$('#print').innerHTML='';pkMode='sheet';};
     const P=$('.pksel');
     P.querySelectorAll('details.pkst').forEach(d=>d.ontoggle=()=>{d.open?pkOpen.add(d.dataset.seat):pkOpen.delete(d.dataset.seat);});
