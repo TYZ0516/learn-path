@@ -17,7 +17,7 @@ const CATALOG=[
  ['F-dec','小數的四則運算',3,[15,20,25]],
  ['F-addunlike','異分母分數加減',4,[18]],
  ['F-muldiv','分數乘除',4,[19,24]],
- ['I-factor','因數與倍數',4,[21,34]],
+ ['I-factor','因數與倍數',4,[21]],
  ['M-tri','三角形面積',4,[22]],
  ['M-vol','長方體體積',4,[23]],
  ['I-order','四則運算的順序',5,[26,27]],
@@ -26,6 +26,7 @@ const CATALOG=[
  ['M-circle','圓周長與圓面積',5,[30]],
  ['A-neg','負數運算與乘方',6,[31,32,33]],
  ['A-exp','指數律',6,[35]],
+ ['I-prime','質因數分解與標準分解式',6,[34]],
  ['A-dist','分配律與去括號',6,[]],
  ['A-lin','一元一次方程式',6,[36,37,38]],
  ['A-sys','二元一次聯立方程式',6,[39]],
@@ -1267,6 +1268,52 @@ addTabs('G-center','三種心',[
 const TIERS=['基礎','進階','挑戰'];
 function makeQ(mid,tier,seed){const g=MOD[mid].tiers[tier];const q=g(rng(seed));q.tier=tier;q.seed=seed;
   if(q.mc){q.check=i=>({ok:+i===q.ans});}return q;}
+
+
+/* ---------- 質因數分解與標準分解式（七年級，12/04 新增；測驗第 34 題）---------- */
+const PR=[2,3,5,7,11,13];
+const fac=n=>{const o={};for(const p of PR)while(n%p===0){o[p]=(o[p]||0)+1;n/=p;}return o;};
+const stdF=o=>Object.keys(o).map(Number).sort((a,b)=>a-b).filter(p=>o[p]>0).map(p=>o[p]>1?`${p}<sup>${o[p]}</sup>`:String(p)).join(' × ')||'1';
+const valF=o=>Object.keys(o).reduce((v,p)=>v*Math.pow(+p,o[p]),1);
+const mergeF=(A,B,f)=>{const o={};new Set([...Object.keys(A),...Object.keys(B)]).forEach(p=>{const e=f(A[p]||0,B[p]||0);if(e>0)o[p]=e;});return o;};
+function fillW(o,add,full){const ks=Object.keys(o);for(let i=0;i<40&&!full();i++){const t={...o};const k=ks[i%ks.length];t[k]=Math.max(1,t[k]+(i%2?-1:1)*(1+Math.floor(i/ks.length/2)));add(stdF(t));}}
+function pairAB(r){let A,B,G,L;do{A={};B={};[2,3,5,7].forEach(p=>{const a=ri(r,0,p<5?3:1),b=ri(r,0,p<5?3:1);if(a)A[p]=a;if(b)B[p]=b;});G=mergeF(A,B,Math.min);L=mergeF(A,B,Math.max);}while(valF(G)<2||valF(A)>2000||valF(B)>2000||stdF(A)===stdF(B)||stdF(G)===stdF(L)||Object.keys(A).length<2||Object.keys(B).length<2);return[A,B,G,L];}
+MOD['I-prime']={
+  goal:'會把一個數做質因數分解並寫成標準分解式，會用標準分解式求最大公因數（次方取小的）和最小公倍數（次方取大的）。',
+  wrong:{h:'常見的錯：A = 2² × 3 × 5、B = 2³ × 3，最大公因數寫成 2³ × 3 = 24（次方取大的）。',why:'最大公因數要同時是 A 和 B 的因數。A 只有 2 個 2 相乘，所以公因數最多只能有 2 個 2，最大公因數 = 2² × 3 = 12。次方取大的，是最小公倍數的做法。'},
+  concept:['質因數分解：把一個數拆成質數相乘，例如 72 = 2 × 2 × 2 × 3 × 3。','標準分解式：相同的質因數用次方寫，由小排到大：72 = 2³ × 3²。','最大公因數：只看共同的質因數，次方取小的；最小公倍數：所有出現過的質因數都要，次方取大的。'],
+  widget:tabbed([
+   {label:'質因數分解',w:{init:()=>({n:72}),printState:()=>({n:72}),
+     render(s){let n=s.n,y=30,g='';const L=[];for(const p of PR){while(n%p===0){g+=`<text x="60" y="${y}" font-size="20" text-anchor="end" fill="#d23c3c" font-weight="700">${p}</text><line x1="68" y1="${y-22}" x2="68" y2="${y+7}" stroke="#333" stroke-width="2"/><text x="110" y="${y}" font-size="20" text-anchor="middle">${n}</text><line x1="68" y1="${y+7}" x2="150" y2="${y+7}" stroke="#333" stroke-width="2"/>`;L.push(p);n/=p;y+=34;}}
+       g+=`<text x="110" y="${y}" font-size="20" text-anchor="middle" fill="#4f8fd8" font-weight="700">1</text>`;const o=fac(s.n);
+       g+=`<text x="180" y="40" font-size="17">${s.n} = ${L.join(' × ')}</text><text x="180" y="78" font-size="19" fill="#d23c3c" font-weight="700">= ${stdF(o).replace(/<sup>(\d+)<\/sup>/g,(m,e)=>`<tspan dy="-9" font-size="13">${e}</tspan><tspan dy="9"> </tspan>`)}</text>`;
+       return `<svg viewBox="0 0 440 ${Math.max(y+16,100)}" class="wsvg">${g}</svg><p class="wmsg">用質數 2、3、5、7… 由小到大一直除，除到 1 為止。左邊紅色的質數全部相乘就是 ${s.n}。相同的質因數寫成次方：<b>${s.n} = ${stdF(o)}</b>，這叫做<b>標準分解式</b>。</p>`;},
+     controls(s){return `<div class="wctl">${chips('n',[36,60,72,84,90,120,180],s.n)}</div>`;},
+     act(s,a,v){s.n=+v;}}},
+   {label:'最大公因數與最小公倍數',w:{pairs:[[{2:2,3:1,5:1},{2:3,3:1}],[{2:3,3:2},{2:1,3:3,5:1}],[{2:2,5:2},{2:4,3:1,5:1}]],init:()=>({p:0,k:'g'}),printState:()=>({p:0,k:'g'}),
+     render(s){const [A,B]=this.pairs[s.p];const ps=[...new Set([...Object.keys(A),...Object.keys(B)])].map(Number).sort((a,b)=>a-b);const f=s.k==='g'?Math.min:Math.max;const C=mergeF(A,B,f);
+       const cell=(e,hi)=>`<td style="text-align:center;padding:4px 10px;${hi?'background:#fde3c8;font-weight:700':''}">${e?e:'0（沒有）'}</td>`;
+       const rows=ps.map(p=>{const a=A[p]||0,b=B[p]||0,c=f(a,b);return `<tr><td style="padding:4px 10px"><b>${p}</b> 的次方</td>${cell(a,s.k==='g'?a===c&&a<=b:a===c&&a>=b)}${cell(b,s.k==='g'?b===c&&b<a:b===c&&b>a)}<td style="text-align:center;color:#d23c3c;font-weight:700">${c}</td></tr>`;}).join('');
+       return `<table style="border-collapse:collapse;font-size:15px;margin:4px 0"><tr><th></th><th style="padding:4px 10px">A = ${stdF(A)}</th><th style="padding:4px 10px">B = ${stdF(B)}</th><th style="padding:4px 10px">${s.k==='g'?'取小的':'取大的'}</th></tr>${rows}</table>
+        <p class="wmsg">${s.k==='g'?`<b>最大公因數</b>：每個質因數的次方取<b>小的</b>（沒有出現的算 0 次，就不要）。最大公因數 = ${stdF(C)} = <b>${valF(C)}</b>。`:`<b>最小公倍數</b>：所有出現過的質因數，次方取<b>大的</b>。最小公倍數 = ${stdF(C)} = <b>${valF(C)}</b>。`}</p>`;},
+     controls(s){return `<div class="wctl">${chips('k',['g','l'],s.k,v=>v==='g'?'最大公因數':'最小公倍數')}</div><div class="wctl">${this.pairs.map((x,i)=>`<button class="chip" data-act="p" data-v="${i}" aria-pressed="${s.p===i}">第 ${i+1} 組</button>`).join('')}</div>`;},
+     act(s,a,v){s[a]=a==='p'?+v:v;}}},
+   {label:'為什麼取小的',w:stepper([{q:'A = 2² × 3 × 5，B = 2³ × 3，最大公因數為什麼不是 2³ × 3？',steps:['A = 2 × 2 × 3 × 5，B = 2 × 2 × 2 × 3。','公因數要同時能整除 A 和 B。A 裡面只有 <b>2 個 2</b>，所以公因數最多只能放 2 個 2。','3：A、B 都有 1 個 3，放 1 個。5：B 沒有 5，不能放。','最大公因數 = 2² × 3 = <b>12</b>。如果寫 2³ × 3 = 24，24 不能整除 A = 60。'],note:'最小公倍數剛好相反：要同時是 A 和 B 的倍數，A、B 有的都要裝得下，所以次方取大的：2³ × 3 × 5 = 120。'}])}
+  ]),
+  example:{q:'A = 2² × 3 × 5，B = 2³ × 3，求 A 和 B 的最大公因數與最小公倍數',steps:['列出每個質因數的次方：2 → A 是 2、B 是 3；3 → 都是 1；5 → A 是 1、B 沒有（0）。','最大公因數：次方取小的。2²、3¹，5 取 0 次（不要）。最大公因數 = 2² × 3 = 12。','最小公倍數：次方取大的。2³、3¹、5¹。最小公倍數 = 2³ × 3 × 5 = 120。']},
+  tiers:[
+   r=>{let o;do{o={};[2,3,5,7].forEach(p=>{const e=ri(r,0,p===2?4:p===3?3:1);if(e)o[p]=e;});}while(Object.keys(o).length<2||valF(o)>400);
+     const n=valF(o),key=stdF(o),w=[];const add=x=>{if(x!==key&&!w.includes(x)&&w.length<3)w.push(x);};
+     const ks=Object.keys(o).map(Number);const sw={};ks.forEach((p,i)=>sw[p]=o[ks[(i+1)%ks.length]]);add(stdF(sw));
+     for(let d=4;d<n;d++){if(n%d)continue;const f=fac(d);if(Object.keys(f).length===1&&Object.values(f)[0]===1)continue;add(`${d} × ${n/d}`);break;}
+     fillW(o,add,()=>w.length>=3);const m=shuffleMC(r,key,w);
+     return{h:`${n} 的標準分解式是哪一個？`,mc:m.options,ans:m.ans,key,hint:`用 2、3、5、7 一直除到 1，相同的質因數寫成次方。`};},
+   r=>{const [A,B,G]=pairAB(r);
+     return{h:`A = ${stdF(A)}，B = ${stdF(B)}，A 和 B 的最大公因數是多少？（寫成數字）`,key:String(valF(G)),check:numCheck(R(valF(G))),hint:`共同的質因數，次方取小的：最大公因數 = ${stdF(G)}。`};},
+   r=>{const [A,B,G,L]=pairAB(r);const lcmQ=r()<.5;const T=lcmQ?L:G,key=stdF(T),w=[];const add=x=>{if(x!==key&&!w.includes(x)&&w.length<3)w.push(x);};
+     add(stdF(lcmQ?G:L));add(stdF(mergeF(A,B,(a,b)=>a+b)));fillW(T,add,()=>w.length>=3);const m=shuffleMC(r,key,w);
+     return{h:`A = ${stdF(A)}，B = ${stdF(B)}，A 和 B 的${lcmQ?'最小公倍數':'最大公因數'}是哪一個？`,mc:m.options,ans:m.ans,key,hint:lcmQ?'最小公倍數：所有出現過的質因數都要，次方取大的。':'最大公因數：只看共同的質因數，次方取小的。'};}]
+};
 
 /* 由判定系統匯出的一位學生 → 學習系統的學生資料 */
 function record(x){const seat=String(x.seat||'').replace(/\D/g,'');const st=String(x.s||'').slice(0,65).padEnd(65,'b');
