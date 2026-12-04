@@ -44,6 +44,11 @@ textarea{width:100%;min-height:90px;font-size:13px;font-family:ui-monospace,mono
 .pk .q .bx{width:20mm;height:10mm;border:1.4px solid #111;border-radius:1.5mm;flex:none}
 .pk .opts{font-size:10.5pt;line-height:1.4;margin-top:.5mm;display:grid;grid-template-columns:1fr 1fr;gap:0 2mm}
 .pk .exit{border:2px solid #111;border-radius:3mm;padding:1.5mm 4mm;margin-top:2.5mm}
+.pk .hd{display:flex;justify-content:space-between;align-items:baseline;border-bottom:2px solid #111;margin-bottom:2mm}.pk .hd h1{margin:0}
+.pk .blk{margin-top:3mm}.pk .blk h2{font-size:13.5pt;border-bottom:1px solid #111;break-after:avoid}
+.pk .cheat{border:1.4px solid #111;border-radius:2mm;padding:1mm 3mm;margin:1.5mm 0;font-size:10.5pt;break-inside:avoid}.pk .cheat ul{margin:.5mm 0;padding-left:5mm}
+.pk .q{min-height:24mm}.pk .q.mcq{min-height:14mm}
+.pk .kp .keyt td:first-child{width:8mm}
 .pk .ladder div{font-size:9pt;border:1px solid #ccc}
 .pk .route{columns:2;column-gap:6mm;font-size:11pt}.pk .route li{margin:.6mm 0;break-inside:avoid}
 .pk .keyt{width:100%;border-collapse:collapse;font-size:10.5pt}.pk .keyt td,.pk .keyt th{border:1px solid #bbb;padding:1mm 2mm;text-align:left;vertical-align:top}
@@ -102,13 +107,13 @@ function render(){
    <div class="kpi"><span class="mute">完成的關卡</span><b>${all.reduce((a,x)=>a+x.done,0)}</b></div>
    <div class="kpi"><span class="mute">全班練習答對率</span><b>${(()=>{const n=all.reduce((a,x)=>a+x.n,0),c=all.reduce((a,x)=>a+x.c,0);return n?Math.round(c/n*100)+'%':'—';})()}</b></div></div></div>
   <div class="card"><div class="row" style="justify-content:space-between"><h2 style="margin:0">學生進度</h2>
-   <div class="row"><button class="btn" id="rf">重新整理</button><button class="btn" id="pall" ${seats.length?'':'disabled'}>列印全部講義</button></div></div>
+   <div class="row"><button class="btn" id="rf">重新整理</button><button class="btn" id="pall" ${seats.length?'':'disabled'}>列印全班紙本練習卷</button></div></div>
    <div class="legend"><span><i style="background:color-mix(in srgb,var(--ok) 30%,transparent)"></i>已完成</span><span><i style="background:color-mix(in srgb,var(--warn) 30%,transparent)"></i>學習中</span><span><i style="background:var(--soft)"></i>還沒開始</span><span style="text-decoration:line-through dotted">老師準備中</span><span>🔒 通過升級前測後開放</span></div>
    ${seats.length?`<div class="scroll"><table class="t"><tr><th>座號</th><th>姓名</th><th>起點</th><th>學習路線</th><th>完成</th><th>練習答對率</th><th>學習時間</th><th>最後學習</th><th></th></tr>
    ${seats.map((s,i)=>{const st=students[s],x=all[i],pr=progress[s]||{};return `<tr><td class="n">${esc(s)}</td><td>${esc(st.name)}</td><td><b>${esc(st.startLabel)}</b></td>
      <td><div class="mods">${fullRoute(s).map(m=>`<span class="${!L.MOD[m]?'x':pr[m]?.status==='done'?'d':pr[m]?'l':''}" title="${esc(L.CAT[m].name)}">${esc(L.CAT[m].name)}</span>`).join('')}${laterRoute(s).map(m=>`<span class="k" title="${esc(L.GN[L.CAT[m].grade])}升級前測後開放">🔒 ${esc(L.CAT[m].name)}</span>`).join('')}</div></td>
      <td class="n">${x.done}/${x.built.length}</td><td class="n">${x.acc===null?'—':Math.round(x.acc*100)+'%（'+x.c+'/'+x.n+'）'}</td><td class="n">${Math.round(x.time/60)} 分</td><td class="n">${fmtT(x.last)}</td>
-     <td><div class="row" style="gap:4px;flex-wrap:nowrap"><button class="btn" data-d="${esc(s)}">詳細</button><button class="btn" data-p="${esc(s)}">講義</button></div></td></tr>`;}).join('')}</table></div>`:'<p class="mute">還沒有學生。請在下面匯入判定系統的資料。</p>'}
+     <td><div class="row" style="gap:4px;flex-wrap:nowrap"><button class="btn" data-d="${esc(s)}">詳細</button><button class="btn" data-p="${esc(s)}">練習卷</button></div></td></tr>`;}).join('')}</table></div>`:'<p class="mute">還沒有學生。請在下面匯入判定系統的資料。</p>'}
   </div>
   <div class="card hidden" id="detail" hidden></div>
   <div class="card"><h2>匯入學生</h2><p class="mute">到判定系統的「全班總覽」按「匯出給學習系統」，把複製的內容貼在這裡。系統會依每位學生的作答自動產生學習路線；同一個座號再次匯入會更新路線，學習紀錄會保留。</p>
@@ -146,31 +151,45 @@ async function detail(seat){
   $('#dx').onclick=()=>{box.hidden=true;sel=null;};box.scrollIntoView({behavior:'smooth'});
 }
 
-/* ---------- 講義 ---------- */
-function packet(seat){
-  const st=students[seat];const mods=fullRoute(seat).filter(m=>L.MOD[m]);const later=laterRoute(seat);
-  const sd=(mi,t,i)=>(+seat)*10007+mi*101+t*13+i;
-  let h=`<section class="pg"><h1>我的數學學習路線</h1><div class="sub">${esc(st.seat)} 號 ${esc(st.name)}</div>
-   <h3>我的起點</h3><p style="font-size:15pt;margin:1mm 0"><b>${st.start>=9?'國中範圍全部通過':'從「'+esc(st.startLabel)+'」開始'}</b></p>
-   <div class="ladder">${(st.bands||[]).map((b,g)=>`<div class="${b[2]?'lp':'lf'} ${g===st.start?'start':''}">${L.GN[g]}<br>${b[0]}/${b[1]}</div>`).join('')}</div>
-   <p class="sub">綠色是測驗已經通過的年級，紅框是起點。</p>
-   <h3>這份講義的關卡</h3><ol class="route">${mods.map(m=>`<li><b>${esc(L.CAT[m].name)}</b>（${L.GN[L.CAT[m].grade]}）— ${st.miss?.[m]?'測驗第 '+st.miss[m].join('、')+' 題':preFor(m)?esc(L.CAT[preFor(m)].name)+'的預備觀念':lvNote(seat,m)}</li>`).join('')}</ol>
-   ${later.length?`<h3>之後的關卡（通過升級前測後開放）</h3><p>${later.map(m=>esc(L.CAT[m].name)).join('、')}</p>`:''}
-   <h3>怎麼使用</h3><ol><li>用手機打開學習路線，進入這一關，先看「觀念」和「例題」，動手試試看圖解。</li><li>看懂以後，寫講義上這一關的練習：分成基礎、進階、挑戰，每層 4 題。</li><li>最後寫出場券，寫完拿給老師看。</li></ol></section>`;
-  mods.forEach((m,mi)=>{const c=L.CAT[m];
-    const qs=[0,1,2].map(t=>[0,1,2,3].map(i=>L.makeQ(m,t,sd(mi,t,i))));const ex=[0,1,2].map(t=>L.makeQ(m,t,sd(mi,t,9)));
-    const qh=(q,n)=>`<div class="q ${q.mc?'mcq':''} ${q.mc&&Math.max(...q.mc.map(o=>String(o).replace(/<[^>]*>/g,'').length))>9?'mcl':''}"><span class="no">${n}.</span><div class="tx">${q.h}${q.mc?`<div class="opts">${q.mc.map((o,i)=>`<span>(${'ABCD'[i]}) ${o}</span>`).join('')}</div>`:''}</div><span class="bx"></span></div>`;
-    h+=`<section class="pg"><h2>關卡 ${mi+1}　${esc(c.name)}　<span class="sub">${L.GN[c.grade]}</span></h2>
-     <p class="sub" style="margin:0 0 1mm">先用手機看這一關的觀念和例題，再寫下面的題目。每層 4 題，答對 3 題就進到下一層。</p>
-     ${qs.map((set,t)=>`<h3>${L.TIERS[t]}</h3><div class="qs">${set.map((q,i)=>qh(q,i+1)).join('')}</div>`).join('')}
-     <div class="exit"><b>出場券</b>（3 題全對才算過關）<div class="qs">${ex.map((q,i)=>qh(q,i+1)).join('')}</div></div></section>`;});
-  return h;
-}
-function renderPacket(seats){$('#print').innerHTML=`<div class="pk">${seats.filter(s=>students[s]).map(packet).join('')}</div>`;}
-function printPackets(seats){renderPacket(seats);
-  $('#print').insertAdjacentHTML('afterbegin',`<div class="pbar"><button class="btn p" id="pp">列印 / 另存 PDF</button><button class="btn" id="pb">返回後台</button><span class="mute">預覽版（Claude 網頁）不能列印時，請把這個系統放到 GitHub Pages 後再印。</span></div>`);
-  document.body.classList.add('printmode');window.scrollTo(0,0);
-  $('#pp').onclick=()=>{try{window.print();}catch{}};$('#pb').onclick=()=>{document.body.classList.remove('printmode');$('#print').innerHTML='';};}
+/* ---------- 紙本練習卷（12/04 改版）----------
+   手機負責學習與過關；紙本只做回家複習，不分層、沒有出場券。
+   範圍：最近 N 天在手機完成的關卡＋正在學的關卡（最多 4 關）。題目依座號＋日期產生，答案頁另存 PDF。 */
+let pkDays=7,pkMode='sheet';
+const dayCode=()=>{const d=new Date();return d.getFullYear()*10000+(d.getMonth()+1)*100+d.getDate();};
+function sheetMods(seat){const pr=progress[seat]||{};const route=fullRoute(seat).filter(m=>L.MOD[m]);const since=Date.now()-pkDays*864e5;
+  const done=route.filter(m=>pr[m]?.status==='done'&&(pr[m].doneAt||0)>=since).sort((a,b)=>(pr[a].doneAt||0)-(pr[b].doneAt||0));
+  const curM=route.find(m=>pr[m]?.status!=='done');
+  const list=done.slice(-(curM?3:4)).map(m=>({m,kind:'done'}));if(curM)list.push({m:curM,kind:pr[curM]?'now':'next'});
+  return list.map(x=>({...x,no:route.indexOf(x.m)+1}));}
+function sheetQs(seat,x){const pr=(progress[seat]||{})[x.m]||{};const ci=L.CATALOG.findIndex(c=>c.id===x.m);const base=(+seat)*10007+ci*101+(dayCode()%100000)*7;
+  const plan=[0,0,1,1,2];
+  const tiers=pr.tiers||[];let worst=-1,wn=0;tiers.forEach((t,i)=>{const w=(t?.n||0)-(t?.c||0);if(w>wn){wn=w;worst=i;}});
+  if(worst>=0)plan.push(worst);
+  return plan.map((t,i)=>L.makeQ(x.m,t,base+i*31+t));}
+function sheet(seat,num){const st=students[seat];const mods=sheetMods(seat);if(!mods.length)return null;
+  const qh=(q,n)=>`<div class="q ${q.mc?'mcq':''} ${q.mc&&Math.max(...q.mc.map(o=>String(o).replace(/<[^>]*>/g,'').length))>9?'mcl':''}"><span class="no">${n}.</span><div class="tx">${q.h}${q.mc?`<div class="opts">${q.mc.map((o,i)=>`<span>(${'ABCD'[i]}) ${o}</span>`).join('')}</div>`:''}</div><span class="bx"></span></div>`;
+  let n=0;const key=[];
+  const body=mods.map(x=>{const c=L.CAT[x.m],qs=sheetQs(seat,x);const tag={done:'複習',now:'正在學',next:'下一關預習'}[x.kind];
+    const items=qs.map(q=>{n++;key.push({n,m:x.m,k:q.key,mc:q.mc?q.ans:null});return qh(q,n);}).join('');
+    return `<div class="blk"><h2>${tag}：${esc(c.name)}　<span class="sub">${L.GN[c.grade]}・手機第 ${x.no} 關</span></h2>
+      <div class="cheat"><b>重點小抄</b><ul>${(L.MOD[x.m].concept||[]).slice(0,3).map(t=>`<li>${t}</li>`).join('')}</ul></div>
+      <div class="qs">${items}</div></div>`;}).join('');
+  return{key,mods,html:`<section class="pg"><div class="hd"><h1>紙本練習卷</h1><div class="sub">${esc(st.seat)} 號 ${esc(st.name)}　・　卷號 ${dayCode()}-${esc(st.seat)}</div></div>
+    <p class="sub" style="margin:0 0 2mm">複習你最近在手機上學的關卡。寫完帶回來交給老師；卡住的題目，打開手機看同一關的觀念和例題。</p>${body}</section>`};}
+function keyPage(seat,r){const st=students[seat];
+  return `<section class="pg kp"><h2>教師答案　${esc(st.seat)} 號 ${esc(st.name)}　<span class="sub">卷號 ${dayCode()}-${esc(st.seat)}</span></h2>
+   <table class="keyt"><tr><th>題</th><th>關卡</th><th>答案</th></tr>${r.key.map(x=>`<tr><td>${x.n}</td><td>${esc(L.CAT[x.m].name)}</td><td>${x.mc!=null?'('+'ABCD'[x.mc]+') ':''}${x.k}</td></tr>`).join('')}</table></section>`;}
+function renderPacket(seats){const ok=[],skip=[];let h='';
+  seats.filter(s=>students[s]).forEach(s=>{const r=sheet(s);if(!r){skip.push(s);return;}ok.push(s);h+=pkMode==='key'?keyPage(s,r):r.html;});
+  $('#print').innerHTML=`<div class="pk">${h||'<p>沒有可以印的內容。</p>'}</div>`;return{ok,skip};}
+function printPackets(seats){const draw=()=>{const r=renderPacket(seats);
+  $('#print').insertAdjacentHTML('afterbegin',`<div class="pbar"><label>範圍：最近 <select id="pkd">${[3,7,14,30].map(d=>`<option ${d===pkDays?'selected':''}>${d}</option>`).join('')}</select> 天完成的關卡＋正在學的</label>
+    <button class="btn ${pkMode==='sheet'?'p':''}" id="pms">學生練習卷</button><button class="btn ${pkMode==='key'?'p':''}" id="pmk">教師答案頁</button>
+    <button class="btn p" id="pp">${pkMode==='key'?'另存答案 PDF':'列印 / 另存 PDF'}</button><button class="btn" id="pb">返回後台</button>
+    <span class="mute">${r.ok.length} 份${r.skip.length?`；${r.skip.map(s=>esc(s)+' 號').join('、')}沒有可印的關卡`:''}。答案頁和練習卷要在同一天產生，題目才會對得上。</span></div>`);
+  $('#pkd').onchange=e=>{pkDays=+e.target.value;draw();};$('#pms').onclick=()=>{pkMode='sheet';draw();};$('#pmk').onclick=()=>{pkMode='key';draw();};
+  $('#pp').onclick=()=>{try{window.print();}catch{}};$('#pb').onclick=()=>{document.body.classList.remove('printmode');$('#print').innerHTML='';pkMode='sheet';};};
+  draw();document.body.classList.add('printmode');window.scrollTo(0,0);}
 boot();
 }
 </script>
