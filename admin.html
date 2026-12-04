@@ -177,10 +177,13 @@ function unitGroups(seat){const st=students[seat],pr=progress[seat]||{},low=m=>L
   const extra=L.CATALOG.filter(c=>L.MOD[c.id]&&!route.includes(c.id)&&low(c.id)).map(c=>c.id);
   const lockedRoute=[...route.filter(m=>!isOpen(m)),...laterRoute(seat).filter(m=>L.MOD[m])];
   const rest=L.CATALOG.filter(c=>L.MOD[c.id]&&!route.includes(c.id)&&!extra.includes(c.id)&&!lockedRoute.includes(c.id)).map(c=>c.id);
-  return{open:route.filter(isOpen),extra,locked:[...lockedRoute,...rest],nx,route};}
+  const byCat=(a,b)=>CI(a)-CI(b);
+  return{open:route.filter(isOpen),extra,locked:[...lockedRoute,...rest].sort(byCat),nx,route};}
+/* 目錄順序 = 年級由低到高（同年級照目錄） */
+function CI(m){return L.CATALOG.findIndex(c=>c.id===m);}
 function selOf(seat){return pkSel[seat]||sheetMods(seat);}
-/* 勾選的單元依「已開放 → 低年級 → 未開放」排列 */
-function orderedSel(seat){const g=unitGroups(seat),s=selOf(seat);return [...g.open,...g.extra,...g.locked].filter(m=>s.includes(m));}
+/* 練習卷上的單元一律依年級由低到高排列（12/04 老師要求：不要先小五才小三） */
+function orderedSel(seat){const s=selOf(seat);return L.CATALOG.map(c=>c.id).filter(m=>s.includes(m)&&L.MOD[m]);}
 /* 每個單元的題數：單元越多，每單元越少題，整張卷大約 15～30 題 */
 function planFor(n){return n<=4?[0,0,1,1,2]:n<=6?[0,1,1,2]:[0,1,2];}
 function sheetQs(seat,m,n){const pr=(progress[seat]||{})[m]||{};const ci=L.CATALOG.findIndex(c=>c.id===m);const base=(+seat)*10007+ci*101+(dayCode()%100000)*7;
@@ -216,7 +219,7 @@ function selPanel(){
     return `<label class="uchk ${on?'on':''}"><input type="checkbox" data-s="${esc(seat)}" data-u="${m}" ${on?'checked':''}>${esc(L.CAT[m].name)}<small>${L.GN[L.CAT[m].grade]}${st?'・'+st:''}</small></label>`;};
   return `<div class="pksel"><div class="row" style="justify-content:space-between"><h2 style="margin:0">勾選每位學生的單元</h2>
      <div class="row"><button class="btn" data-all="open">全部展開</button><button class="btn" data-all="close">全部收起</button></div></div>
-   <p class="mute" style="margin:4px 0 8px">已開放的單元排在前面。勾選的單元會彙整成一張練習卷；單元越多，每個單元的題數越少（1～4 個單元每個 5～6 題、5～6 個 4 題、7 個以上 3 題）。勾選會記在這台電腦。</p>
+   <p class="mute" style="margin:4px 0 8px">已開放的單元排在前面（每一區都由低年級排到高年級）。勾選的單元會依年級由低到高彙整成一張練習卷；單元越多，每個單元的題數越少（1～4 個單元每個 5～6 題、5～6 個 4 題、7 個以上 3 題）。勾選會記在這台電腦。</p>
    ${pkSeats.filter(s=>students[s]).map(seat=>{const g=unitGroups(seat),st=students[seat];
      return `<details class="pkst" data-seat="${esc(seat)}" ${pkOpen.has(seat)?'open':''}><summary><b>${esc(seat)} 號 ${esc(st.name)}</b>　<span class="mute" data-sum="${esc(seat)}">${selSummary(seat)}</span></summary>
       <div class="row" style="gap:6px;margin:6px 0"><button class="btn sm" data-q="${esc(seat)}" data-v="def">預設（最近 ${pkDays} 天＋正在學）</button><button class="btn sm" data-q="${esc(seat)}" data-v="open">勾選路線上已開放的</button><button class="btn sm" data-q="${esc(seat)}" data-v="none">全部取消</button></div>
