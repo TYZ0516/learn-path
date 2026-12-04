@@ -182,7 +182,7 @@ function drawLevelTest(){const T=cur.lvl,it=T.qs[T.i];
    <div class="card"><div class="row" style="justify-content:space-between"><b>第 ${T.i+1} / 10 題　<span class="tag">${T.i<5?'複習':L.GN[T.N]}・${esc(L.CAT[it.m].name)}</span></b>
    <span class="dots">${T.qs.map((_,i)=>`<i class="${T.res[i]===true?'ok':T.res[i]===false?'no':i===T.i?'now':''}"></i>`).join('')}</span></div><div id="qb"></div></div>`;
   $('#back').onclick=showHome;
-  drawQ($('#qb'),it.q,async(ok,val)=>{T.res[T.i]=ok;S.log(me.seat,{t:now(),k:'answer',m:it.m,tier:'lvl',ok,a:String(val).slice(0,30),q:it.q.key});T.i++;
+  drawQ($('#qb'),it.q,async(ok,val,x)=>{T.res[T.i]=ok;keepFix(T,T.i,val,x);S.log(me.seat,{t:now(),k:'answer',m:it.m,tier:'lvl',ok,a:String(val).slice(0,30),q:it.q.key});T.i++;
     if(T.i<10)drawLevelTest();else finishLevelTest();});}
 async function finishLevelTest(){const T=cur.lvl,lv=lvState();
   const s1=T.res.slice(0,5).filter(Boolean).length,s2=T.res.slice(5).filter(Boolean).length;
@@ -202,7 +202,7 @@ async function finishLevelTest(){const T=cur.lvl,lv=lvState();
      <div class="row"><button class="btn p" id="home">回到路線</button></div></div>`
    :`<div class="card"><h3 style="margin-top:0">複習題答對 ${s1} / 5（要 4 題）</h3><p>先把下面這些關卡再複習一次，準備好再挑戰（題目會換）。${G}題目答對 ${s2} / 5。</p>
      <div class="row">${miss1.map(m=>`<button class="btn" data-m="${m}">${esc(L.CAT[m].name)}</button>`).join('')}</div>
-     <div class="row" style="margin-top:10px"><button class="btn p" id="again">再挑戰一次</button><button class="btn" id="home">回到路線</button></div></div>`;
+     <div class="row" style="margin-top:10px"><button class="btn p" id="again">再挑戰一次</button><button class="btn" id="home">回到路線</button></div>${reviewList(T.qs.map(x=>x.q),T.res,T.fx)}</div>`;
   $('#home').onclick=showHome;if($('#again'))$('#again').onclick=startLevelTest;
   app.querySelectorAll('[data-m]').forEach(b=>b.onclick=()=>openModule(b.dataset.m));}
 /* ---------- 模組 ---------- */
@@ -241,17 +241,34 @@ function drawExample(){const E=L.MOD[cur.m].example;let k=1;
 }
 /* 一組 4 題：答對 3 題以上就通過這一層 */
 function newSet(t){const base=(now()%100000)*7;return{t,qs:[0,1,2,3].map(i=>L.makeQ(cur.m,t,base+i*31+t)),i:0,res:[]};}
+/* 作答：第一次答錯只給提示、當場再寫一次（訂正）；第二次還錯才公布正解。過關只看第一次 */
 function drawQ(box,q,onDone){
   box.innerHTML=`<div class="qbox">${q.h}</div>${q.mc?`<div class="mc">${q.mc.map((o,i)=>`<button data-i="${i}">(${'ABCD'[i]}) ${o}</button>`).join('')}</div>`
     :`<div class="ans"><input id="ai" autocomplete="off" aria-label="你的答案" aria-describedby="ahint" placeholder="寫答案"><button class="btn p" id="sb">送出</button></div><p class="ahint" id="ahint">分數寫成 <b>3/4</b>（分子/分母），帶分數寫成 <b>1 3/4</b>，負數寫成 <b>-3/4</b></p>`}<div id="fb"></div>`;
-  let doneOnce=false;
+  let doneOnce=false,first=null;
   const finish=(val)=>{if(doneOnce)return;const r=q.check(val);if(!r.ok&&r.note&&!q.mc&&!r.hasOwnProperty('x')&&/看不懂|格式/.test(r.note)){box.querySelector('#fb').innerHTML=`<div class="fb no">${esc(r.note)}</div>`;return;}
+    if(!r.ok&&!first){first={ok:false,val};
+      box.querySelector('#fb').innerHTML=`<div class="fb no"><b>還不對，訂正一次看看。</b>${r.note?'<br>'+esc(r.note):''}<br>提示：${q.hint}</div>`;
+      if(q.mc){const b=box.querySelector(`.mc button[data-i="${+val}"]`);if(b){b.disabled=true;b.classList.add('wrong1');}}
+      else{const i=box.querySelector('#ai');i.value='';i.placeholder='訂正後的答案';i.focus();}
+      return;}
     doneOnce=true;box.querySelectorAll('button,input').forEach(x=>x.disabled=true);
-    box.querySelector('#fb').innerHTML=`<div class="fb ${r.ok?'ok':'no'}">${r.ok?'<b>答對了！</b>':'<b>還不對。</b> 正確答案：'+q.key}${r.note?'<br>'+esc(r.note):''}${!r.ok?'<br>提示：'+q.hint:''}</div><div class="row" style="margin-top:10px"><button class="btn p" id="nq">下一題 →</button></div>`;
-    box.querySelector('#nq').onclick=()=>onDone(r.ok,val);box.querySelector('#nq').focus();};
-  if(q.mc)box.querySelectorAll('.mc button').forEach(b=>b.onclick=()=>{b.classList.add('sel');finish(b.dataset.i);});
+    const f=first||{ok:r.ok,val},x=first?{val2:val,ok2:r.ok}:null;
+    box.querySelector('#fb').innerHTML=`<div class="fb ${r.ok?'ok':'no'}">${r.ok?(first?'<b>訂正成功！</b>':'<b>答對了！</b>'):'<b>還是不對。</b> 正確答案：'+q.key+'<br>提示：'+q.hint}${r.ok&&r.note?'<br>'+esc(r.note):''}</div><div class="row" style="margin-top:10px"><button class="btn p" id="nq">下一題 →</button></div>`;
+    if(x)S.log(me.seat,{t:now(),k:'fix',m:cur?.m||'',ok:r.ok,a:String(val).slice(0,30),q:q.key});
+    box.querySelector('#nq').onclick=()=>onDone(f.ok,f.val,x);box.querySelector('#nq').focus();};
+  if(q.mc)box.querySelectorAll('.mc button').forEach(b=>b.onclick=()=>{box.querySelectorAll('.mc button.sel').forEach(y=>y.classList.remove('sel'));b.classList.add('sel');finish(b.dataset.i);});
   else{const i=box.querySelector('#ai');i.focus();box.querySelector('#sb').onclick=()=>finish(i.value);i.onkeydown=e=>{if(e.key==='Enter')finish(i.value);};}
 }
+/* 結果頁的題目回顧：每題的題目、你的答案、訂正、正解 */
+function showAns(q,v){if(v==null||v==='')return '（沒有作答）';if(q.mc){const k=+v;return `(${'ABCD'[k]}) ${q.mc[k]??''}`;}return esc(String(v));}
+function reviewList(qs,res,fx){
+  return `<div class="rvlist"><h4>題目回顧</h4>${qs.map((q,i)=>{const ok=res[i],x=fx?.[i]||null,v=fx?.v?.[i];
+    const tag=ok?'<span class="tag ok">答對</span>':x?.ok2?'<span class="tag warn">訂正成功</span>':'<span class="tag bad">錯</span>';
+    return `<details class="rvi" ${ok?'':'open'}><summary><b>第 ${i+1} 題</b> ${tag}</summary><div class="qbox">${q.h}</div>
+      ${ok?`<div>你的答案：<b>${showAns(q,v)}</b></div>`:`<div>第一次：<b>${showAns(q,v)}</b></div>${x?`<div>訂正：<b>${showAns(q,x.val2)}</b>${x.ok2?' ✓':''}</div>`:''}`}
+      <div>正確答案：<b class="okc">${q.key}</b></div>${ok?'':`<div class="mute">提示：${q.hint}</div>`}</details>`;}).join('')}</div>`;}
+function keepFix(o,i,val,x){o.fx=o.fx||{v:{}};o.fx.v[i]=val;if(x)o.fx[i]=x;}
 function drawPractice(){
   const p=P(cur.m);let t=p.tiers.findIndex(x=>!x.passed);
   if(t<0&&!cur.set){$('#body').innerHTML=`<div class="card"><span class="big-ok">三層練習都通過了！</span><p>準備好就去寫出場券，3 題全對就完成這個關卡。</p><div class="row"><button class="btn p" id="nx">寫出場券 →</button><button class="btn" id="again">再多練一組挑戰題</button></div></div>`;
@@ -262,12 +279,12 @@ function drawPractice(){
    <div class="row" style="justify-content:space-between"><b>${L.TIERS[set.t]}練習・第 ${set.i+1} / 4 題</b><span class="dots">${set.qs.map((_,i)=>`<i class="${set.res[i]===true?'ok':set.res[i]===false?'no':i===set.i?'now':''}"></i>`).join('')}</span></div>
    <div id="qb"></div><p class="mute">一組 4 題，答對 3 題就能進到下一層。</p></div>`;
   $('#body').querySelectorAll('[data-pt]').forEach(b=>b.onclick=()=>{cur.set=newSet(+b.dataset.pt);drawPractice();});
-  drawQ($('#qb'),set.qs[set.i],async(ok,val)=>{set.res[set.i]=ok;const tr=p.tiers[set.t];tr.n++;if(ok)tr.c++;
+  drawQ($('#qb'),set.qs[set.i],async(ok,val,x)=>{set.res[set.i]=ok;keepFix(set,set.i,val,x);const tr=p.tiers[set.t];tr.n++;if(ok)tr.c++;
     S.log(me.seat,{t:now(),k:'answer',m:cur.m,tier:set.t,ok,a:String(val).slice(0,30),q:set.qs[set.i].key});
     set.i++;
     if(set.i>=4){const c=set.res.filter(Boolean).length;set.done=true;if(c>=3&&!tr.passed){tr.passed=true;S.log(me.seat,{t:now(),k:'tier',m:cur.m,tier:set.t});}await save(cur.m);
-      $('#body').innerHTML=`<div class="card">${c>=3?`<span class="big-ok">${L.TIERS[set.t]}通過！</span><p>4 題答對 ${c} 題。</p>`:`<h3 style="margin-top:0">4 題答對 ${c} 題</h3><p>差一點！回去看看觀念和例題，再練一組新的題目。</p>`}
-       <div class="row"><button class="btn p" id="go">${c>=3?(p.tiers.every(x=>x.passed)?'繼續':'進到下一層 →'):'再練一組'}</button>${c<3?'<button class="btn" id="cc">回去看觀念</button>':''}</div></div>`;
+      $('#body').innerHTML=`<div class="card">${c>=3?`<span class="big-ok">${L.TIERS[set.t]}通過！</span><p>4 題答對 ${c} 題。</p>`:`<h3 style="margin-top:0">4 題答對 ${c} 題</h3><p>差一點！先看下面的題目回顧，弄懂錯在哪裡，再練一組新的題目。</p>`}
+       <div class="row"><button class="btn p" id="go">${c>=3?(p.tiers.every(x=>x.passed)?'繼續':'進到下一層 →'):'再練一組'}</button>${c<3?'<button class="btn" id="cc">回去看觀念</button>':''}</div>${reviewList(set.qs,set.res,set.fx)}</div>`;
       $('#go').onclick=()=>{cur.set=null;drawPractice();};if($('#cc'))$('#cc').onclick=()=>{cur.tab='concept';drawModule();};}
     else{await save(cur.m);drawPractice();}});
 }
@@ -277,13 +294,13 @@ function drawExit(){
   const ex=cur.exit;
   $('#body').innerHTML=`<div class="card"><div class="row" style="justify-content:space-between"><b>出場券・第 ${ex.i+1} / 3 題</b><span class="dots">${ex.qs.map((_,i)=>`<i class="${ex.res[i]===true?'ok':ex.res[i]===false?'no':i===ex.i?'now':''}"></i>`).join('')}</span></div>
    <div id="qb"></div><p class="mute">3 題全對就完成這個關卡。</p></div>`;
-  drawQ($('#qb'),ex.qs[ex.i],async(ok,val)=>{ex.res[ex.i]=ok;S.log(me.seat,{t:now(),k:'answer',m:cur.m,tier:'exit',ok,a:String(val).slice(0,30),q:ex.qs[ex.i].key});ex.i++;
+  drawQ($('#qb'),ex.qs[ex.i],async(ok,val,x)=>{ex.res[ex.i]=ok;keepFix(ex,ex.i,val,x);S.log(me.seat,{t:now(),k:'answer',m:cur.m,tier:'exit',ok,a:String(val).slice(0,30),q:ex.qs[ex.i].key});ex.i++;
     if(ex.i<3){drawExit();return;}
     ex.done=true;p.exit.tries++;const all=ex.res.every(Boolean);
     if(all){p.exit.passed=true;if(p.status!=='done'){p.status='done';p.doneAt=now();}}
     S.log(me.seat,{t:now(),k:'exit',m:cur.m,ok:all});await save(cur.m);
     $('#body').innerHTML=`<div class="card">${all?`<span class="big-ok">恭喜過關！</span><p>你完成了「${esc(L.CAT[cur.m].name)}」。</p><div class="row"><button class="btn p" id="home">回到路線，看下一關</button></div>`
-      :`<h3 style="margin-top:0">3 題答對 ${ex.res.filter(Boolean).length} 題</h3><p>出場券要全對才能過關。看一下錯的地方，再挑戰一次（題目數字會換）。</p><div class="row"><button class="btn p" id="re">再挑戰一次</button><button class="btn" id="pr">回去練習</button></div>`}</div>`;
+      :`<h3 style="margin-top:0">3 題答對 ${ex.res.filter(Boolean).length} 題</h3><p>出場券要全對才能過關。先看下面的題目回顧，弄懂錯在哪裡，再挑戰一次（題目數字會換）。</p><div class="row"><button class="btn p" id="re">再挑戰一次</button><button class="btn" id="pr">回去練習</button></div>${reviewList(ex.qs,ex.res,ex.fx)}`}</div>`;
     if($('#home'))$('#home').onclick=showHome;if($('#re'))$('#re').onclick=drawExit;if($('#pr'))$('#pr').onclick=()=>{cur.tab='practice';cur.set=newSet(2);drawModule();};});
 }
 

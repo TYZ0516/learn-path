@@ -134,7 +134,7 @@ async function doImport(txt){
 async function detail(seat){
   sel=seat;const st=students[seat],pr=progress[seat]||{};const box=$('#detail');box.hidden=false;
   const logs=await S.listLogs(seat,25).catch(()=>[]);
-  const label=e=>({login:'登入',start:'開始關卡',answer:e.ok?'答對':'答錯',tier:'通過一層練習',exit:e.ok?'出場券過關':'出場券未過',lvlstart:`開始${L.GN[e.to]||''}升級前測`,lvl:`${L.GN[e.to]||''}升級前測${e.ok?'通過':'未過'}`}[e.k]||e.k);
+  const label=e=>({login:'登入',start:'開始關卡',answer:e.ok?'答對':'答錯',fix:e.ok?'訂正成功':'訂正後仍錯',tier:'通過一層練習',exit:e.ok?'出場券過關':'出場券未過',lvlstart:`開始${L.GN[e.to]||''}升級前測`,lvl:`${L.GN[e.to]||''}升級前測${e.ok?'通過':'未過'}`}[e.k]||e.k);
   const lv=pr._lvl;
   box.innerHTML=`<div class="row" style="justify-content:space-between"><h2 style="margin:0">${esc(st.seat)} 號 ${esc(st.name)}：起點 ${esc(st.startLabel)}${lv?.level>st.start?`，升級前測已開放到 ${L.GN[lv.level]}`:''}</h2><button class="btn" id="dx">關閉</button></div>
    <div class="ladder">${(st.bands||[]).map((b,g)=>`<div class="${b[2]?'lp':'lf'} ${g===st.start?'start':''}">${L.GN[g]}<br>${b[0]}/${b[1]}</div>`).join('')}</div>

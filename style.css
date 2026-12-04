@@ -62,3 +62,13 @@ input,textarea,select{font:inherit;font-size:16px;color:var(--ink);background:va
 .rvq .okc{color:#1a7f37}
 .rvq .row{flex-wrap:nowrap;align-items:flex-start}
 .rvq .row .tag{flex:none}
+
+/* 訂正與題目回顧 */
+.mc button.wrong1{opacity:.45;text-decoration:line-through}
+.rvlist{margin-top:16px;border-top:1px solid #e5e5e5;padding-top:8px}
+.rvlist h4{margin:6px 0}
+.rvi{border-bottom:1px solid #eee;padding:8px 0;line-height:1.6}
+.rvi summary{cursor:pointer;display:flex;gap:8px;align-items:center}
+.rvi .qbox{margin:6px 0}
+.tag.bad{background:#fde8e8;color:#b42318}
+.okc{color:#1a7f37}
