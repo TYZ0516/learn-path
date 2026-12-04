@@ -53,7 +53,12 @@ textarea{width:100%;min-height:90px;font-size:13px;font-family:ui-monospace,mono
 .pk .route{columns:2;column-gap:6mm;font-size:11pt}.pk .route li{margin:.6mm 0;break-inside:avoid}
 .pk .keyt{width:100%;border-collapse:collapse;font-size:10.5pt}.pk .keyt td,.pk .keyt th{border:1px solid #bbb;padding:1mm 2mm;text-align:left;vertical-align:top}
 .pk .stp{font-size:12pt}
-@media print{.pbar{display:none!important}body{background:#fff}header.top,#main{display:none!important}#print{display:block!important}}
+@media print{.pbar,.pksel{display:none!important}body{background:#fff}header.top,#main{display:none!important}#print{display:block!important}}
+.pksel{background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:12px;padding:14px;margin:0 0 14px}
+.pkst{border-top:1px solid var(--line);padding:8px 0}.pkst>summary{cursor:pointer;padding:4px 0}.pkst h4{margin:8px 0 4px;font-size:14px;color:var(--mute)}
+.uchks{display:flex;flex-wrap:wrap;gap:6px}.uchk{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);border-radius:8px;padding:4px 10px;font-size:14px;cursor:pointer;min-height:36px}
+.uchk.on{border-color:var(--acc);background:var(--soft)}.uchk small{color:var(--mute);font-size:12px}.uchk input{margin:0;width:18px;height:18px}
+.pksel .lk{margin-top:8px}.pksel .lk>summary{cursor:pointer;color:var(--mute);font-size:14px}.btn.sm{min-height:34px;font-size:14px;padding:0 12px}
 body.printmode{background:#fff}.pbar{display:flex;gap:10px;flex-wrap:wrap;align-items:center;padding:12px 0;position:sticky;top:0;background:#fff;z-index:3}
 body.printmode header.top,body.printmode #main{display:none}body.printmode #print{display:block;max-width:190mm;margin:0 auto}
 </style>
@@ -151,44 +156,91 @@ async function detail(seat){
   $('#dx').onclick=()=>{box.hidden=true;sel=null;};box.scrollIntoView({behavior:'smooth'});
 }
 
-/* ---------- 紙本練習卷（12/04 改版）----------
+/* ---------- 紙本練習卷（12/05 改版）----------
    手機負責學習與過關；紙本只做回家複習，不分層、沒有出場券。
-   範圍：最近 N 天在手機完成的關卡＋正在學的關卡（最多 4 關）。題目依座號＋日期產生，答案頁另存 PDF。 */
-let pkDays=7,pkMode='sheet';
+   老師替每位學生勾選要練習的單元（已開放的排前面），勾選的單元彙整成一張練習卷。
+   沒勾過的學生，預設勾「最近 N 天完成的＋正在學的」。勾選存在這台電腦的瀏覽器。
+   題目依座號＋單元＋日期產生，答案頁要在同一天、同樣的勾選下產生。 */
+let pkDays=7,pkMode='sheet',pkSeats=[];const pkOpen=new Set();
+let pkSel={};try{pkSel=JSON.parse(localStorage.getItem('learn-pk-sel'))||{};}catch{}
+const pkSave=()=>{try{localStorage.setItem('learn-pk-sel',JSON.stringify(pkSel));}catch{}};
 const dayCode=()=>{const d=new Date();return d.getFullYear()*10000+(d.getMonth()+1)*100+d.getDate();};
+/* 預設勾選：最近 N 天完成的關卡＋正在學（或下一關）的，最多 4 個 */
 function sheetMods(seat){const pr=progress[seat]||{};const route=fullRoute(seat).filter(m=>L.MOD[m]);const since=Date.now()-pkDays*864e5;
   const done=route.filter(m=>pr[m]?.status==='done'&&(pr[m].doneAt||0)>=since).sort((a,b)=>(pr[a].doneAt||0)-(pr[b].doneAt||0));
   const curM=route.find(m=>pr[m]?.status!=='done');
-  const list=done.slice(-(curM?3:4)).map(m=>({m,kind:'done'}));if(curM)list.push({m:curM,kind:pr[curM]?'now':'next'});
-  return list.map(x=>({...x,no:route.indexOf(x.m)+1}));}
-function sheetQs(seat,x){const pr=(progress[seat]||{})[x.m]||{};const ci=L.CATALOG.findIndex(c=>c.id===x.m);const base=(+seat)*10007+ci*101+(dayCode()%100000)*7;
-  const plan=[0,0,1,1,2];
-  const tiers=pr.tiers||[];let worst=-1,wn=0;tiers.forEach((t,i)=>{const w=(t?.n||0)-(t?.c||0);if(w>wn){wn=w;worst=i;}});
-  if(worst>=0)plan.push(worst);
-  return plan.map((t,i)=>L.makeQ(x.m,t,base+i*31+t));}
-function sheet(seat,num){const st=students[seat];const mods=sheetMods(seat);if(!mods.length)return null;
+  const list=done.slice(-(curM?3:4));if(curM)list.push(curM);return list;}
+/* 單元分組：① 路線上已開放 ② 低年級、不在路線上（也是開放的）③ 還沒開放 */
+function unitGroups(seat){const st=students[seat],pr=progress[seat]||{},low=m=>L.CAT[m].grade<(st.start??0);
+  const route=fullRoute(seat).filter(m=>L.MOD[m]);const nx=route.find(m=>!low(m)&&pr[m]?.status!=='done');
+  const isOpen=m=>pr[m]?.status==='done'||!!pr[m]||low(m)||m===nx;
+  const extra=L.CATALOG.filter(c=>L.MOD[c.id]&&!route.includes(c.id)&&low(c.id)).map(c=>c.id);
+  const lockedRoute=[...route.filter(m=>!isOpen(m)),...laterRoute(seat).filter(m=>L.MOD[m])];
+  const rest=L.CATALOG.filter(c=>L.MOD[c.id]&&!route.includes(c.id)&&!extra.includes(c.id)&&!lockedRoute.includes(c.id)).map(c=>c.id);
+  return{open:route.filter(isOpen),extra,locked:[...lockedRoute,...rest],nx,route};}
+function selOf(seat){return pkSel[seat]||sheetMods(seat);}
+/* 勾選的單元依「已開放 → 低年級 → 未開放」排列 */
+function orderedSel(seat){const g=unitGroups(seat),s=selOf(seat);return [...g.open,...g.extra,...g.locked].filter(m=>s.includes(m));}
+/* 每個單元的題數：單元越多，每單元越少題，整張卷大約 15～30 題 */
+function planFor(n){return n<=4?[0,0,1,1,2]:n<=6?[0,1,1,2]:[0,1,2];}
+function sheetQs(seat,m,n){const pr=(progress[seat]||{})[m]||{};const ci=L.CATALOG.findIndex(c=>c.id===m);const base=(+seat)*10007+ci*101+(dayCode()%100000)*7;
+  const plan=[...planFor(n)];
+  if(n<=4){const tiers=pr.tiers||[];let worst=-1,wn=0;tiers.forEach((t,i)=>{const w=(t?.n||0)-(t?.c||0);if(w>wn){wn=w;worst=i;}});if(worst>=0)plan.push(worst);}
+  return plan.map((t,i)=>L.makeQ(m,t,base+i*31+t));}
+function unitTag(seat,m){const pr=(progress[seat]||{})[m],g=unitGroups(seat);
+  if(pr?.status==='done')return'複習';if(pr)return'正在學';if(m===g.nx)return'下一關預習';
+  if(g.open.includes(m)||g.extra.includes(m))return'練習';return'預習';}
+function sheet(seat){const st=students[seat];const mods=orderedSel(seat);if(!mods.length)return null;const g=unitGroups(seat);
   const qh=(q,n)=>`<div class="q ${q.mc?'mcq':''} ${q.mc&&Math.max(...q.mc.map(o=>String(o).replace(/<[^>]*>/g,'').length))>9?'mcl':''}"><span class="no">${n}.</span><div class="tx">${q.h}${q.mc?`<div class="opts">${q.mc.map((o,i)=>`<span>(${'ABCD'[i]}) ${o}</span>`).join('')}</div>`:''}</div><span class="bx"></span></div>`;
   let n=0;const key=[];
-  const body=mods.map(x=>{const c=L.CAT[x.m],qs=sheetQs(seat,x);const tag={done:'複習',now:'正在學',next:'下一關預習'}[x.kind];
-    const items=qs.map(q=>{n++;key.push({n,m:x.m,k:q.key,mc:q.mc?q.ans:null});return qh(q,n);}).join('');
-    return `<div class="blk"><h2>${tag}：${esc(c.name)}　<span class="sub">${L.GN[c.grade]}・手機第 ${x.no} 關</span></h2>
-      <div class="cheat"><b>重點小抄</b><ul>${(L.MOD[x.m].concept||[]).slice(0,3).map(t=>`<li>${t}</li>`).join('')}</ul></div>
+  const body=mods.map(m=>{const c=L.CAT[m],qs=sheetQs(seat,m,mods.length);const no=g.route.indexOf(m)+1;
+    const items=qs.map(q=>{n++;key.push({n,m,k:q.key,mc:q.mc?q.ans:null});return qh(q,n);}).join('');
+    return `<div class="blk"><h2>${unitTag(seat,m)}：${esc(c.name)}　<span class="sub">${L.GN[c.grade]}${no?`・手機第 ${no} 關`:''}</span></h2>
+      <div class="cheat"><b>重點小抄</b><ul>${(L.MOD[m].concept||[]).slice(0,3).map(t=>`<li>${t}</li>`).join('')}</ul></div>
       <div class="qs">${items}</div></div>`;}).join('');
   return{key,mods,html:`<section class="pg"><div class="hd"><h1>紙本練習卷</h1><div class="sub">${esc(st.seat)} 號 ${esc(st.name)}　・　卷號 ${dayCode()}-${esc(st.seat)}</div></div>
-    <p class="sub" style="margin:0 0 2mm">複習你最近在手機上學的關卡。寫完帶回來交給老師；卡住的題目，打開手機看同一關的觀念和例題。</p>${body}</section>`};}
+    <p class="sub" style="margin:0 0 2mm">共 ${mods.length} 個單元、${n} 題。寫完帶回來交給老師；卡住的題目，打開手機看同一關的觀念和例題。</p>${body}</section>`};}
 function keyPage(seat,r){const st=students[seat];
   return `<section class="pg kp"><h2>教師答案　${esc(st.seat)} 號 ${esc(st.name)}　<span class="sub">卷號 ${dayCode()}-${esc(st.seat)}</span></h2>
    <table class="keyt"><tr><th>題</th><th>關卡</th><th>答案</th></tr>${r.key.map(x=>`<tr><td>${x.n}</td><td>${esc(L.CAT[x.m].name)}</td><td>${x.mc!=null?'('+'ABCD'[x.mc]+') ':''}${x.k}</td></tr>`).join('')}</table></section>`;}
 function renderPacket(seats){const ok=[],skip=[];let h='';
   seats.filter(s=>students[s]).forEach(s=>{const r=sheet(s);if(!r){skip.push(s);return;}ok.push(s);h+=pkMode==='key'?keyPage(s,r):r.html;});
-  $('#print').innerHTML=`<div class="pk">${h||'<p>沒有可以印的內容。</p>'}</div>`;return{ok,skip};}
-function printPackets(seats){const draw=()=>{const r=renderPacket(seats);
-  $('#print').insertAdjacentHTML('afterbegin',`<div class="pbar"><label>範圍：最近 <select id="pkd">${[3,7,14,30].map(d=>`<option ${d===pkDays?'selected':''}>${d}</option>`).join('')}</select> 天完成的關卡＋正在學的</label>
+  const out=$('#pkout')||$('#print');out.innerHTML=`<div class="pk">${h||'<p>沒有可以印的內容。請在上面替學生勾選單元。</p>'}</div>`;
+  const st=$('#pkst');if(st)st.textContent=`${ok.length} 份${skip.length?`；${skip.map(s=>s+' 號').join('、')}沒有勾選單元，不會印`:''}。答案頁要在同一天、同樣的勾選下產生，題目才對得上。`;
+  return{ok,skip};}
+/* 單元勾選面板 */
+function selSummary(seat){const s=orderedSel(seat);return s.length?`${s.length} 個單元・${s.length*planFor(s.length).length}～${s.length*(planFor(s.length).length+(s.length<=4?1:0))} 題${pkSel[seat]?'':'（預設）'}`:'沒有勾選';}
+function selPanel(){
+  const chk=(seat,m,g)=>{const pr=(progress[seat]||{})[m];const on=selOf(seat).includes(m);
+    const st=pr?.status==='done'?'✓':pr?'學習中':m===g.nx?'下一關':'';
+    return `<label class="uchk ${on?'on':''}"><input type="checkbox" data-s="${esc(seat)}" data-u="${m}" ${on?'checked':''}>${esc(L.CAT[m].name)}<small>${L.GN[L.CAT[m].grade]}${st?'・'+st:''}</small></label>`;};
+  return `<div class="pksel"><div class="row" style="justify-content:space-between"><h2 style="margin:0">勾選每位學生的單元</h2>
+     <div class="row"><button class="btn" data-all="open">全部展開</button><button class="btn" data-all="close">全部收起</button></div></div>
+   <p class="mute" style="margin:4px 0 8px">已開放的單元排在前面。勾選的單元會彙整成一張練習卷；單元越多，每個單元的題數越少（1～4 個單元每個 5～6 題、5～6 個 4 題、7 個以上 3 題）。勾選會記在這台電腦。</p>
+   ${pkSeats.filter(s=>students[s]).map(seat=>{const g=unitGroups(seat),st=students[seat];
+     return `<details class="pkst" data-seat="${esc(seat)}" ${pkOpen.has(seat)?'open':''}><summary><b>${esc(seat)} 號 ${esc(st.name)}</b>　<span class="mute" data-sum="${esc(seat)}">${selSummary(seat)}</span></summary>
+      <div class="row" style="gap:6px;margin:6px 0"><button class="btn sm" data-q="${esc(seat)}" data-v="def">預設（最近 ${pkDays} 天＋正在學）</button><button class="btn sm" data-q="${esc(seat)}" data-v="open">勾選路線上已開放的</button><button class="btn sm" data-q="${esc(seat)}" data-v="none">全部取消</button></div>
+      <h4>已開放（學習路線上）</h4><div class="uchks">${g.open.map(m=>chk(seat,m,g)).join('')||'<span class="mute">沒有</span>'}</div>
+      ${g.extra.length?`<h4>已開放（低年級、不在路線上）</h4><div class="uchks">${g.extra.map(m=>chk(seat,m,g)).join('')}</div>`:''}
+      ${g.locked.length?`<details class="lk"><summary>還沒開放的單元（${g.locked.length} 個，可以當預習）</summary><div class="uchks">${g.locked.map(m=>chk(seat,m,g)).join('')}</div></details>`:''}</details>`;}).join('')}</div>`;}
+function printPackets(seats){pkSeats=seats;if(seats.length===1)pkOpen.add(seats[0]);
+  const draw=()=>{
+    $('#print').innerHTML=`<div class="pbar"><label>預設勾選：最近 <select id="pkd">${[3,7,14,30].map(d=>`<option ${d===pkDays?'selected':''}>${d}</option>`).join('')}</select> 天完成的＋正在學的</label>
     <button class="btn ${pkMode==='sheet'?'p':''}" id="pms">學生練習卷</button><button class="btn ${pkMode==='key'?'p':''}" id="pmk">教師答案頁</button>
     <button class="btn p" id="pp">${pkMode==='key'?'另存答案 PDF':'列印 / 另存 PDF'}</button><button class="btn" id="pb">返回後台</button>
-    <span class="mute">${r.ok.length} 份${r.skip.length?`；${r.skip.map(s=>esc(s)+' 號').join('、')}沒有可印的關卡`:''}。答案頁和練習卷要在同一天產生，題目才會對得上。</span></div>`);
-  $('#pkd').onchange=e=>{pkDays=+e.target.value;draw();};$('#pms').onclick=()=>{pkMode='sheet';draw();};$('#pmk').onclick=()=>{pkMode='key';draw();};
-  $('#pp').onclick=()=>{try{window.print();}catch{}};$('#pb').onclick=()=>{document.body.classList.remove('printmode');$('#print').innerHTML='';pkMode='sheet';};};
+    <span class="mute" id="pkst"></span></div>${selPanel()}<div id="pkout"></div>`;
+    renderPacket(seats);
+    $('#pkd').onchange=e=>{pkDays=+e.target.value;draw();};$('#pms').onclick=()=>{pkMode='sheet';draw();};$('#pmk').onclick=()=>{pkMode='key';draw();};
+    $('#pp').onclick=()=>{try{window.print();}catch{}};$('#pb').onclick=()=>{document.body.classList.remove('printmode');$('#print').innerHTML='';pkMode='sheet';};
+    const P=$('.pksel');
+    P.querySelectorAll('details.pkst').forEach(d=>d.ontoggle=()=>{d.open?pkOpen.add(d.dataset.seat):pkOpen.delete(d.dataset.seat);});
+    P.querySelectorAll('[data-all]').forEach(b=>b.onclick=()=>{seats.forEach(s=>b.dataset.all==='open'?pkOpen.add(s):pkOpen.delete(s));draw();});
+    P.onchange=e=>{const i=e.target.closest('input[data-u]');if(!i)return;const s=i.dataset.s,cur=new Set(selOf(s));
+      i.checked?cur.add(i.dataset.u):cur.delete(i.dataset.u);pkSel[s]=[...cur];pkSave();i.closest('.uchk').classList.toggle('on',i.checked);
+      P.querySelector(`[data-sum="${s}"]`).textContent=selSummary(s);renderPacket(seats);};
+    P.querySelectorAll('[data-q]').forEach(b=>b.onclick=()=>{const s=b.dataset.q,v=b.dataset.v;
+      if(v==='def')delete pkSel[s];else if(v==='none')pkSel[s]=[];else{const g=unitGroups(s);pkSel[s]=[...g.open];}
+      pkSave();pkOpen.add(s);draw();});};
   draw();document.body.classList.add('printmode');window.scrollTo(0,0);}
 boot();
 }
