@@ -54,6 +54,7 @@ textarea{width:100%;min-height:90px;font-size:13px;font-family:ui-monospace,mono
 .pk .keyt{width:100%;border-collapse:collapse;font-size:10.5pt}.pk .keyt td,.pk .keyt th{border:1px solid #bbb;padding:1mm 2mm;text-align:left;vertical-align:top}
 .pk .stp{font-size:12pt}
 @media print{.pbar,.pksel{display:none!important}body{background:#fff}header.top,#main{display:none!important}#print{display:block!important}}
+.pkord{margin:4px 0 6px;padding-left:22px;max-width:520px}.pkord li{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:3px 0;border-bottom:1px dashed var(--line)}
 .pksel{background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:12px;padding:14px;margin:0 0 14px}
 .pkst{border-top:1px solid var(--line);padding:8px 0}.pkst>summary{cursor:pointer;padding:4px 0}.pkst h4{margin:8px 0 4px;font-size:14px;color:var(--mute)}
 .uchks{display:flex;flex-wrap:wrap;gap:6px}.uchk{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);border-radius:8px;padding:4px 10px;font-size:14px;cursor:pointer;min-height:36px}
@@ -179,7 +180,9 @@ async function detail(seat){
    題目依座號＋單元＋日期產生，答案頁要在同一天、同樣的勾選下產生。 */
 let pkDays=7,pkMode='sheet',pkSeats=[];const pkOpen=new Set();
 let pkSel={};try{pkSel=JSON.parse(localStorage.getItem('learn-pk-sel'))||{};}catch{}
-const pkSave=()=>{try{localStorage.setItem('learn-pk-sel',JSON.stringify(pkSel));}catch{}};
+/* 12/07：pkOrd[座號]=true 表示老師自己排過順序（照 pkSel 的陣列順序印）；pkLink＝勾選時同時開放到學生手機 */
+let pkOrd={},pkLink=true;try{pkOrd=JSON.parse(localStorage.getItem('learn-pk-ord'))||{};const v=localStorage.getItem('learn-pk-link');if(v!==null)pkLink=v==='1';}catch{}
+const pkSave=()=>{try{localStorage.setItem('learn-pk-sel',JSON.stringify(pkSel));localStorage.setItem('learn-pk-ord',JSON.stringify(pkOrd));localStorage.setItem('learn-pk-link',pkLink?'1':'0');}catch{}};
 const dayCode=()=>{const d=new Date();return d.getFullYear()*10000+(d.getMonth()+1)*100+d.getDate();};
 /* 預設勾選：最近 N 天完成的關卡＋正在學（或下一關）的，最多 4 個 */
 function sheetMods(seat){const pr=progress[seat]||{};const route=fullRoute(seat).filter(m=>L.MOD[m]);const since=Date.now()-pkDays*864e5;
@@ -198,8 +201,13 @@ function unitGroups(seat){const st=students[seat],pr=progress[seat]||{},low=m=>L
 /* 目錄順序 = 年級由低到高（同年級照目錄） */
 function CI(m){return L.CATALOG.findIndex(c=>c.id===m);}
 function selOf(seat){return pkSel[seat]||sheetMods(seat);}
-/* 練習卷上的單元一律依年級由低到高排列（12/04 老師要求：不要先小五才小三） */
-function orderedSel(seat){const s=selOf(seat);return L.CATALOG.map(c=>c.id).filter(m=>s.includes(m)&&L.MOD[m]);}
+/* 練習卷上的單元順序：預設依年級由低到高（12/04）；老師在「練習卷順序」手動排過，就照老師排的（12/07） */
+function orderedSel(seat){const s=selOf(seat);if(pkOrd[seat]&&pkSel[seat])return pkSel[seat].filter(m=>L.MOD[m]&&L.CAT[m]);return L.CATALOG.map(c=>c.id).filter(m=>s.includes(m)&&L.MOD[m]);}
+/* 勾選連動開放：只對學生手機上還沒開放的單元；取消勾選不會關閉（12/07 老師決定） */
+async function linkOpen(seat,m){const g=unitGroups(seat);if(g.open.includes(m)||g.extra.includes(m))return false;
+  const cur=new Set(manualOf(seat));if(cur.has(m))return false;cur.add(m);
+  const data={list:L.CATALOG.map(c=>c.id).filter(x=>cur.has(x)),updatedAt:Date.now()};
+  await S.saveModule(seat,'_open',data);progress[seat]=progress[seat]||{};progress[seat]._open=data;return true;}
 /* 每個單元的題數：單元越多，每單元越少題，整張卷大約 15～30 題 */
 function planFor(n){return n<=4?[0,0,1,1,2]:n<=6?[0,1,1,2]:[0,1,2];}
 function sheetQs(seat,m,n){const pr=(progress[seat]||{})[m]||{};const ci=L.CATALOG.findIndex(c=>c.id===m);const base=(+seat)*10007+ci*101+(dayCode()%100000)*7;
@@ -235,13 +243,21 @@ function selPanel(){
     return `<label class="uchk ${on?'on':''}"><input type="checkbox" data-s="${esc(seat)}" data-u="${m}" ${on?'checked':''}>${esc(L.CAT[m].name)}<small>${L.GN[L.CAT[m].grade]}${st?'・'+st:''}</small></label>`;};
   return `<div class="pksel"><div class="row" style="justify-content:space-between"><h2 style="margin:0">勾選每位學生的單元</h2>
      <div class="row"><button class="btn" data-all="open">全部展開</button><button class="btn" data-all="close">全部收起</button></div></div>
-   <p class="mute" style="margin:4px 0 8px">已開放的單元排在前面（每一區都由低年級排到高年級）。勾選的單元會依年級由低到高彙整成一張練習卷；單元越多，每個單元的題數越少（1～4 個單元每個 5～6 題、5～6 個 4 題、7 個以上 3 題）。勾選會記在這台電腦。</p>
+   <label class="uchk ${pkLink?'on':''}" style="margin:6px 0"><input type="checkbox" id="pklink" ${pkLink?'checked':''}>勾選時同時開放到學生手機<small>只對還沒開放的單元；取消勾選不會關閉</small></label>
+   <p class="mute" style="margin:4px 0 8px">已開放的單元排在前面（每一區都由低年級排到高年級）。勾選的單元預設依年級由低到高彙整成一張練習卷，也可以在每位學生下方的「練習卷順序」自己調整；單元越多，每個單元的題數越少（1～4 個單元每個 5～6 題、5～6 個 4 題、7 個以上 3 題）。勾選會記在這台電腦。</p>
    ${pkSeats.filter(s=>students[s]).map(seat=>{const g=unitGroups(seat),st=students[seat];
      return `<details class="pkst" data-seat="${esc(seat)}" ${pkOpen.has(seat)?'open':''}><summary><b>${esc(seat)} 號 ${esc(st.name)}</b>　<span class="mute" data-sum="${esc(seat)}">${selSummary(seat)}</span></summary>
       <div class="row" style="gap:6px;margin:6px 0"><button class="btn sm" data-q="${esc(seat)}" data-v="def">預設（最近 ${pkDays} 天＋正在學）</button><button class="btn sm" data-q="${esc(seat)}" data-v="open">勾選路線上已開放的</button><button class="btn sm" data-q="${esc(seat)}" data-v="none">全部取消</button></div>
       <h4>已開放（學習路線上）</h4><div class="uchks">${g.open.map(m=>chk(seat,m,g)).join('')||'<span class="mute">沒有</span>'}</div>
       ${g.extra.length?`<h4>已開放（低年級、不在路線上）</h4><div class="uchks">${g.extra.map(m=>chk(seat,m,g)).join('')}</div>`:''}
-      ${g.locked.length?`<details class="lk"><summary>還沒開放的單元（${g.locked.length} 個，可以當預習）</summary><div class="uchks">${g.locked.map(m=>chk(seat,m,g)).join('')}</div></details>`:''}</details>`;}).join('')}</div>`;}
+      ${g.locked.length?`<details class="lk"><summary>還沒開放的單元（${g.locked.length} 個，${pkLink?'勾選後會同時開放到學生手機':'可以當預習'}）</summary><div class="uchks">${g.locked.map(m=>chk(seat,m,g)).join('')}</div></details>`:''}
+      ${ordPanel(seat)}<p class="mute" data-lmsg="${esc(seat)}">${pkMsg[seat]||''}</p></details>`;}).join('')}</div>`;}
+const pkMsg={};
+/* 練習卷順序（12/07）：勾選的單元可以用 ↑ ↓ 調整順序 */
+function ordPanel(seat){const o=orderedSel(seat);if(o.length<2)return '';
+  return `<h4>練習卷順序${pkOrd[seat]?'（自訂）':'（依年級）'}</h4><ol class="pkord">${o.map((m,i)=>`<li><span>${esc(L.CAT[m].name)} <small class="mute">${L.GN[L.CAT[m].grade]}</small></span>
+    <span class="row" style="gap:4px"><button class="btn sm" data-mv="${esc(seat)}" data-m="${m}" data-d="-1" ${i?'':'disabled'} aria-label="往上">↑</button><button class="btn sm" data-mv="${esc(seat)}" data-m="${m}" data-d="1" ${i<o.length-1?'':'disabled'} aria-label="往下">↓</button></span></li>`).join('')}</ol>
+   ${pkOrd[seat]?`<button class="btn sm" data-ordreset="${esc(seat)}">恢復依年級排列</button>`:''}`;}
 /* ---------- 一次匯出（12/04）：每位學生一個 PDF，放進「資料夾名稱」資料夾 ----------
    Chrome／Edge 電腦版：選一個位置，直接在裡面建立資料夾並寫入檔案；其他瀏覽器：下載同樣結構的 ZIP。
    檔名「01 王小明.pdf」（座號補兩位）。只匯出學生卷，沒勾單元的學生跳過。 */
@@ -294,11 +310,18 @@ function printPackets(seats){pkSeats=seats;if(seats.length===1)pkOpen.add(seats[
     const P=$('.pksel');
     P.querySelectorAll('details.pkst').forEach(d=>d.ontoggle=()=>{d.open?pkOpen.add(d.dataset.seat):pkOpen.delete(d.dataset.seat);});
     P.querySelectorAll('[data-all]').forEach(b=>b.onclick=()=>{seats.forEach(s=>b.dataset.all==='open'?pkOpen.add(s):pkOpen.delete(s));draw();});
-    P.onchange=e=>{const i=e.target.closest('input[data-u]');if(!i)return;const s=i.dataset.s,cur=new Set(selOf(s));
-      i.checked?cur.add(i.dataset.u):cur.delete(i.dataset.u);pkSel[s]=[...cur];pkSave();i.closest('.uchk').classList.toggle('on',i.checked);
-      P.querySelector(`[data-sum="${s}"]`).textContent=selSummary(s);renderPacket(seats);};
+    P.onchange=async e=>{if(e.target.id==='pklink'){pkLink=e.target.checked;pkSave();draw();return;}
+      const i=e.target.closest('input[data-u]');if(!i)return;const s=i.dataset.s,m=i.dataset.u;
+      let list=pkOrd[s]&&pkSel[s]?[...pkSel[s]]:orderedSel(s);
+      if(i.checked){if(!list.includes(m))list=pkOrd[s]?L.withManual(list,[m]):[...list,m];}else list=list.filter(x=>x!==m);
+      pkSel[s]=list;pkSave();
+      if(i.checked&&pkLink){try{if(await linkOpen(s,m))pkMsg[s]=`已開放「${L.CAT[m].name}」到學生手機（${new Date().toLocaleTimeString('zh-TW',{hour:'2-digit',minute:'2-digit'})}）。`;}catch(err){pkMsg[s]='開放到學生手機失敗：'+err.message;}}
+      const y=window.scrollY;draw();window.scrollTo(0,y);};
+    P.querySelectorAll('[data-mv]').forEach(b=>b.onclick=()=>{const s=b.dataset.mv,o=orderedSel(s),k=o.indexOf(b.dataset.m),j=k+(+b.dataset.d);if(k<0||j<0||j>=o.length)return;
+      [o[k],o[j]]=[o[j],o[k]];pkSel[s]=o;pkOrd[s]=true;pkSave();const y=window.scrollY;draw();window.scrollTo(0,y);});
+    P.querySelectorAll('[data-ordreset]').forEach(b=>b.onclick=()=>{const s=b.dataset.ordreset;delete pkOrd[s];pkSave();const y=window.scrollY;draw();window.scrollTo(0,y);});
     P.querySelectorAll('[data-q]').forEach(b=>b.onclick=()=>{const s=b.dataset.q,v=b.dataset.v;
-      if(v==='def')delete pkSel[s];else if(v==='none')pkSel[s]=[];else{const g=unitGroups(s);pkSel[s]=[...g.open];}
+      delete pkOrd[s];if(v==='def')delete pkSel[s];else if(v==='none')pkSel[s]=[];else{const g=unitGroups(s);pkSel[s]=[...g.open];}
       pkSave();pkOpen.add(s);draw();});};
   draw();document.body.classList.add('printmode');window.scrollTo(0,0);}
 boot();
