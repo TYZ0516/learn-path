@@ -94,10 +94,12 @@ async function load(){
 }
 /* 路線 + 升級前測開放的關卡（progress/{座號}/_lvl.opened） */
 function fullRoute(seat){const st=students[seat],pr=progress[seat]||{};const base=st.route.filter(m=>L.CAT[m].grade<=(st.start??0)||pr[m]);
-  const op=(pr._lvl?.opened||[]).filter(m=>!base.includes(m));return [...base,...op];}
+  const op=(pr._lvl?.opened||[]).filter(m=>!base.includes(m));return L.withManual([...base,...op],manualOf(seat));}
+/* 老師手動開放的關卡（progress/{座號}/_open.list），12/07 加 */
+function manualOf(seat){return((progress[seat]||{})._open?.list||[]).filter(m=>L.MOD[m]&&L.CAT[m]);}
 /* 測驗中起點以上年級的錯題：學生通過升級前測後才開放 */
 function laterRoute(seat){const all=fullRoute(seat);return students[seat].route.filter(m=>!all.includes(m));}
-function lvNote(seat,m){const lv=(progress[seat]||{})._lvl;return lv?.opened?.includes(m)?'升級前測開放'+(lv.wrong?.includes(m)?'（前測答錯）':''):'';}
+function lvNote(seat,m){const lv=(progress[seat]||{})._lvl;return manualOf(seat).includes(m)?'老師開放':lv?.opened?.includes(m)?'升級前測開放'+(lv.wrong?.includes(m)?'（前測答錯）':''):'';}
 function stat(seat){const st=students[seat],pr=progress[seat]||{};const b=fullRoute(seat).filter(m=>L.MOD[m]);
   let n=0,c=0,time=0,last=0;Object.values(pr).forEach(p=>{(p.tiers||[]).forEach(t=>{n+=t.n||0;c+=t.c||0;});time+=p.time||0;last=Math.max(last,p.updatedAt||0);});
   return{built:b,done:b.filter(m=>pr[m]?.status==='done').length,n,c,acc:n?c/n:null,time,last};}
@@ -141,6 +143,15 @@ async function doImport(txt){
   if(!arr.length){$('#im').textContent='沒有讀到學生資料。';return;}
   try{await S.putStudents(arr);$('#im').textContent=`已匯入 ${arr.length} 位學生。`;await load();}catch(e){$('#im').textContent='匯入失敗：'+e.message;}
 }
+/* 手動開放關卡（12/07）：起點年級以上、還沒完成的關卡都可以勾；勾了學生馬上可以點開，不用等前一關或升級前測 */
+function manPanel(seat){const st=students[seat],pr=progress[seat]||{},man=manualOf(seat);
+  const cand=L.CATALOG.filter(c=>L.MOD[c.id]&&c.grade>=(st.start??0)&&(pr[c.id]?.status!=='done'||man.includes(c.id)));
+  const byG={};cand.forEach(c=>(byG[c.grade]=byG[c.grade]||[]).push(c.id));
+  return `<h3>手動開放關卡</h3><p class="mute" style="margin:0 0 6px">起點「${esc(L.GN[st.start]||'')}」以上的關卡平常要照順序完成、通過升級前測才會開放。勾選後，學生手機上這一關會立刻可以點開（標「老師開放」），插在路線中對應年級的位置；原本的路線順序不變。取消勾選，學生的紀錄會保留。</p>
+   ${Object.keys(byG).length?Object.keys(byG).map(Number).sort((a,b)=>a-b).map(g=>`<div style="margin:4px 0"><b style="display:inline-block;min-width:4.5em">${L.GN[g]}</b><span class="uchks" style="display:inline-flex;flex-wrap:wrap;gap:6px">${byG[g].map(m=>{const on=man.includes(m),p=pr[m];
+     return `<label class="uchk ${on?'on':''}"><input type="checkbox" data-man="${m}" ${on?'checked':''}>${esc(L.CAT[m].name)}<small>${p?.status==='done'?'已完成':p?'學習中':st.route.includes(m)?'路線上':''}</small></label>`;}).join('')}</span></div>`).join(''):'<p class="mute">沒有可以手動開放的關卡。</p>'}
+   <p class="mute" id="manmsg" role="status">${manMsg[seat]||''}</p>`;}
+const manMsg={};
 async function detail(seat){
   sel=seat;const st=students[seat],pr=progress[seat]||{};const box=$('#detail');box.hidden=false;
   const logs=await S.listLogs(seat,25).catch(()=>[]);
@@ -152,8 +163,13 @@ async function detail(seat){
    ${fullRoute(seat).map(m=>{const p=pr[m];const t=i=>p?.tiers?.[i]?`${p.tiers[i].c}/${p.tiers[i].n}${p.tiers[i].passed?' ✓':''}`:'—';
      return `<tr><td>${esc(L.CAT[m].name)}</td><td>${st.miss?.[m]?st.miss[m].join('、'):preFor(m)?'預備觀念':lvNote(seat,m)}</td><td>${!L.MOD[m]?'<span class="tag off">準備中</span>':p?.status==='done'?'<span class="tag ok">完成</span>':p?'<span class="tag warn">學習中</span>':'未開始'}</td>
      <td class="n">${t(0)}</td><td class="n">${t(1)}</td><td class="n">${t(2)}</td><td class="n">${p?`${p.exit?.tries||0} 次${p.exit?.passed?' ✓':''}`:'—'}</td><td class="n">${p?Math.round((p.time||0)/60)+' 分':'—'}</td></tr>`;}).join('')}${laterRoute(seat).map(m=>`<tr style="opacity:.6"><td>🔒 ${esc(L.CAT[m].name)}</td><td>${st.miss?.[m]?st.miss[m].join('、'):''}</td><td><span class="tag">${L.GN[L.CAT[m].grade]}升級前測後開放</span></td><td></td><td></td><td></td><td></td><td></td></tr>`).join('')}</table></div>
+   ${manPanel(seat)}
    <h3>最近紀錄</h3>${logs.length?`<table class="t"><tr><th>時間</th><th>事件</th><th>關卡</th><th>內容</th></tr>${logs.map(e=>`<tr><td class="n">${fmtT(e.t)}</td><td>${label(e)}</td><td>${e.m?esc(L.CAT[e.m]?.name||e.m):''}</td><td class="mute">${e.k==='answer'?`${e.tier==='exit'?'出場券':e.tier==='lvl'?'升級前測':L.TIERS[e.tier]||''}：學生寫 ${esc(e.a)}，正解 ${esc(e.q)}`:e.k==='lvl'?`複習題 ${e.s1}/5、${L.GN[e.to]||''}題目 ${e.s2}/5`:''}</td></tr>`).join('')}</table>`:'<p class="mute">還沒有紀錄。</p>'}`;
   $('#dx').onclick=()=>{box.hidden=true;sel=null;};box.scrollIntoView({behavior:'smooth'});
+  box.querySelectorAll('input[data-man]').forEach(i=>i.onchange=async()=>{const cur=new Set(manualOf(seat));i.checked?cur.add(i.dataset.man):cur.delete(i.dataset.man);
+    const data={list:L.CATALOG.map(c=>c.id).filter(m=>cur.has(m)),updatedAt:Date.now()};const msg=$('#manmsg');msg.textContent='儲存中…';
+    try{await S.saveModule(seat,'_open',data);progress[seat]=progress[seat]||{};progress[seat]._open=data;manMsg[seat]=`已儲存（${new Date().toLocaleTimeString('zh-TW',{hour:'2-digit',minute:'2-digit'})}），學生重新整理手機頁面就會看到。`;const y=window.scrollY;render();window.scrollTo(0,y);}
+    catch(e){i.checked=!i.checked;msg.textContent='儲存失敗：'+e.message;}});
 }
 
 /* ---------- 紙本練習卷（12/05 改版）----------
@@ -172,8 +188,8 @@ function sheetMods(seat){const pr=progress[seat]||{};const route=fullRoute(seat)
   const list=done.slice(-(curM?3:4));if(curM)list.push(curM);return list;}
 /* 單元分組：① 路線上已開放 ② 低年級、不在路線上（也是開放的）③ 還沒開放 */
 function unitGroups(seat){const st=students[seat],pr=progress[seat]||{},low=m=>L.CAT[m].grade<(st.start??0);
-  const route=fullRoute(seat).filter(m=>L.MOD[m]);const nx=route.find(m=>!low(m)&&pr[m]?.status!=='done');
-  const isOpen=m=>pr[m]?.status==='done'||!!pr[m]||low(m)||m===nx;
+  const route=fullRoute(seat).filter(m=>L.MOD[m]);const man=manualOf(seat);const nx=route.find(m=>!low(m)&&!man.includes(m)&&pr[m]?.status!=='done');
+  const isOpen=m=>pr[m]?.status==='done'||!!pr[m]||low(m)||man.includes(m)||m===nx;
   const extra=L.CATALOG.filter(c=>L.MOD[c.id]&&!route.includes(c.id)&&low(c.id)).map(c=>c.id);
   const lockedRoute=[...route.filter(m=>!isOpen(m)),...laterRoute(seat).filter(m=>L.MOD[m])];
   const rest=L.CATALOG.filter(c=>L.MOD[c.id]&&!route.includes(c.id)&&!extra.includes(c.id)&&!lockedRoute.includes(c.id)).map(c=>c.id);

@@ -1321,5 +1321,8 @@ function record(x){const seat=String(x.seat||'').replace(/\D/g,'');const st=Stri
   return{seat,name:String(x.name||'').slice(0,20),s:st,start:r.diag.start,startLabel:r.diag.startLabel,route:r.route,miss:r.miss,bands:r.diag.bands.map(b=>[b.c,b.n,b.pass?1:0]),last:r.diag.last,d:cleanD(x.d,st),importedAt:new Date().toISOString()};}
 /* 試卷檢討資料：只收錯與不會的題目，欄位長度設上限 */
 function cleanD(d,st){const o={};if(!d||typeof d!=='object')return o;for(const k of Object.keys(d)){const q=+k;if(!(q>=1&&q<=65)||!'wi'.includes(st[q-1]))continue;const v=d[k]||{};o[q]={t:String(v.t||'').slice(0,80),k:String(v.k||'').slice(0,60),a:String(v.a||'').slice(0,60),e:String(v.e||'').slice(0,200)};}return o;}
-window.Learn={record,PRE,parseLin,GN,BANDS,CATALOG,CAT,Q2M,MOD,TIERS,diagnose,route,makeQ,rng,F,gcd};
+/* 老師手動開放的關卡（progress/{座號}/_open.list）：依目錄順序（年級由低到高）插進路線 */
+const catIdx=m=>CATALOG.findIndex(c=>c.id===m);
+function withManual(list,man){const out=[...list];(man||[]).filter(m=>CAT[m]&&!out.includes(m)).sort((a,b)=>catIdx(a)-catIdx(b)).forEach(m=>{const ci=catIdx(m);let k=out.length;while(k>0&&catIdx(out[k-1])>ci)k--;out.splice(k,0,m);});return out;}
+window.Learn={withManual,catIdx,record,PRE,parseLin,GN,BANDS,CATALOG,CAT,Q2M,MOD,TIERS,diagnose,route,makeQ,rng,F,gcd};
 })();

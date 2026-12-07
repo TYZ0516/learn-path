@@ -104,21 +104,24 @@ $('#out').onclick=()=>{try{localStorage.removeItem('learn-me');}catch{}showLogin
 
 /* ---------- 路線首頁 ---------- */
 /* ---------- 升級前測的狀態（存在 progress/{座號}/_lvl） ---------- */
-const LV='_lvl';
+const LV='_lvl',MAN='_open';
+/* 老師在後台手動開放的關卡：立即可以點開，不受順序與升級前測限制 */
+const manual=()=>(prog[MAN]?.list||[]).filter(m=>L.MOD[m]&&L.CAT[m]);
+const isMan=m=>!PREVIEW&&manual().includes(m)&&prog[m]?.status!=='done';
 function lvState(){const v=prog[LV]=prog[LV]||{};if(v.level==null)v.level=me.start;v.opened=v.opened||[];v.wrong=v.wrong||[];v.tries=v.tries||[];return v;}
 function curLevel(){return prog[LV]?.level??me.start;}
 /* 目前開放的路線：原路線中年級 ≤ 目前年級的關卡（起點以上先鎖住；已經開始過的保留），再加上升級前測開放的關卡 */
 function routeAll(){if(PREVIEW)return me.route;const base=me.route.filter(m=>L.CAT[m].grade<=(me.start??0)||prog[m]); // 起點以上的節點由升級前測依序加入 opened
-  const op=(prog[LV]?.opened||[]).filter(m=>!base.includes(m));return [...base,...op];}
+  const op=(prog[LV]?.opened||[]).filter(m=>!base.includes(m));return L.withManual([...base,...op],manual());}
 /* 測驗中起點以上年級的錯題關卡：通過升級前測後才開放 */
 function laterRoute(){if(PREVIEW)return[];const all=routeAll();return me.route.filter(m=>!all.includes(m));}
 function built(){return routeAll().filter(m=>L.MOD[m]);}
 /* 起點以下的年級全部開放（可自由練習）；起點以上（含起點）依序解鎖 */
 const lowOpen=m=>L.CAT[m].grade<(me.start??0);
-function nextOpen(){return built().find(m=>!lowOpen(m)&&prog[m]?.status!=='done')||null;}
+function nextOpen(){return built().find(m=>!lowOpen(m)&&!manual().includes(m)&&prog[m]?.status!=='done')||null;}
 function extras(){const all=routeAll();return L.CATALOG.filter(c=>c.grade<(me.start??0)&&L.MOD[c.id]&&!all.includes(c.id)).map(c=>c.id);}
 /* 我的試卷檢討：錯與不會的題目，依年級分組 */
-function canOpen(m){if(!L.MOD[m])return false;if(PREVIEW||prog[m]?.status==='done'||extras().includes(m))return true;return routeAll().includes(m)&&(lowOpen(m)||m===nextOpen());}
+function canOpen(m){if(!L.MOD[m])return false;if(PREVIEW||prog[m]?.status==='done'||extras().includes(m))return true;return routeAll().includes(m)&&(lowOpen(m)||isMan(m)||m===nextOpen());}
 function reviewCard(){
   const st=me.s||'';if(!st)return '';const D=me.d||{};
   const nw=[...st].filter(x=>x==='w').length,ni=[...st].filter(x=>x==='i').length,nc=[...st].filter(x=>x==='c').length;
@@ -143,11 +146,11 @@ function showHome(){
    ${me.start>0?`<p style="margin:6px 0 0">${me.start>=9?'所有關卡都可以自由點開練習。':`${L.GN[me.start-1]}以下的關卡隨時可以點開練習；從起點「${esc(L.GN[me.start])}」開始的關卡，要完成上一關才會解鎖。`}</p>`:''}</div>
    ${reviewCard()}
    <h3 style="margin-top:22px">我的學習路線</h3>`)+`
-   <ol class="path">${routeAll().map((m,i)=>{const c=L.CAT[m],has=!!L.MOD[m],p=prog[m];const done=p?.status==='done';const open=has&&(PREVIEW||done||lowOpen(m)||m===nx);
+   <ol class="path">${routeAll().map((m,i)=>{const c=L.CAT[m],has=!!L.MOD[m],p=prog[m];const done=p?.status==='done';const open=has&&(PREVIEW||done||lowOpen(m)||isMan(m)||m===nx);
      return `<li class="${done?'done':m===nx?'now':''} ${!has?'off':''}"><span class="n">${done?'✓':i+1}</span>
-      <div><b>${esc(c.name)}</b><div class="mute">${L.GN[c.grade]}${me.miss?.[m]?'・測驗第 '+me.miss[m].join('、')+' 題':preFor(m)?'・'+esc(L.CAT[preFor(m)].name)+'的預備觀念':prog[LV]?.opened?.includes(m)?'・升級前測開放'+(prog[LV].wrong?.includes(m)?'（前測答錯，先學這關）':''):''}</div></div>
+      <div><b>${esc(c.name)}</b><div class="mute">${L.GN[c.grade]}${manual().includes(m)?'・<b class="okc">老師開放</b>':''}${me.miss?.[m]?'・測驗第 '+me.miss[m].join('、')+' 題':preFor(m)?'・'+esc(L.CAT[preFor(m)].name)+'的預備觀念':prog[LV]?.opened?.includes(m)?'・升級前測開放'+(prog[LV].wrong?.includes(m)?'（前測答錯，先學這關）':''):''}</div></div>
       <div>${!has?'<span class="tag off">老師準備中</span>':open?`<button class="btn ${m===nx?'p':''}" data-m="${m}">${done?'複習':p?'繼續':'開始'}</button>`:'<span class="tag">完成上一關後解鎖</span>'}</div></li>`;}).join('')}</ol>
-   ${!PREVIEW&&built().every(m=>prog[m]?.status==='done')?levelCard():''}
+   ${!PREVIEW&&built().every(m=>prog[m]?.status==='done'||isMan(m))?levelCard():''}
    ${laterRoute().length?`<h3 style="margin-top:22px">之後的年級（通過升級前測後開放）</h3><p class="mute" style="margin:0 0 8px">測驗中這些年級也有錯的題目。先完成上面的關卡，再通過升級前測，就會一個年級一個年級開放。</p>
    <ol class="path">${laterRoute().map(m=>{const c=L.CAT[m];return `<li class="off"><span class="n">🔒</span><div><b>${esc(c.name)}</b><div class="mute">${L.GN[c.grade]}${me.miss?.[m]?'・測驗第 '+me.miss[m].join('、')+' 題':''}</div></div><div><span class="tag">${L.GN[c.grade]}前測後開放</span></div></li>`;}).join('')}</ol>`:''}
    ${!PREVIEW&&extras().length?`<h3 style="margin-top:22px">更低年級的其他關卡（想複習就點開）</h3><p class="mute" style="margin:0 0 8px">這些不在你的路線上，但隨時可以練習。</p>
