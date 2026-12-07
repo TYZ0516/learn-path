@@ -123,6 +123,7 @@ function render(){
      <td class="n">${x.done}/${x.built.length}</td><td class="n">${x.acc===null?'—':Math.round(x.acc*100)+'%（'+x.c+'/'+x.n+'）'}</td><td class="n">${Math.round(x.time/60)} 分</td><td class="n">${fmtT(x.last)}</td>
      <td><div class="row" style="gap:4px;flex-wrap:nowrap"><button class="btn" data-d="${esc(s)}">詳細</button><button class="btn" data-p="${esc(s)}">練習卷</button></div></td></tr>`;}).join('')}</table></div>`:'<p class="mute">還沒有學生。請在下面匯入判定系統的資料。</p>'}
   </div>
+  ${dupCard()}
   <div class="card hidden" id="detail" hidden></div>
   <div class="card"><h2>匯入學生</h2><p class="mute">到判定系統的「全班總覽」按「匯出給學習系統」，把複製的內容貼在這裡。系統會依每位學生的作答自動產生學習路線；同一個座號再次匯入會更新路線，學習紀錄會保留。</p>
    <textarea id="imp" placeholder='{"type":"diag","students":[{"seat":"1","name":"…","s":"cccw…"}]}'></textarea>
@@ -130,6 +131,8 @@ function render(){
   <div class="card"><h2>模組狀態</h2><p class="mute">路線會用到的觀念關卡共 ${L.CATALOG.length} 個，目前完成 ${Object.keys(L.MOD).length} 個：${Object.keys(L.MOD).map(m=>esc(L.CAT[m].name)).join('、')}。</p>
    <p class="mute">全班路線最常需要、但還沒做的關卡：${(()=>{const c={};seats.forEach(s=>students[s].route.forEach(m=>{if(!L.MOD[m])c[m]=(c[m]||0)+1;}));return Object.entries(c).sort((a,b)=>b[1]-a[1]).slice(0,6).map(([m,n])=>esc(L.CAT[m].name)+`（${n} 人）`).join('、')||'—';})()}</p></div>`;
   $('#rf').onclick=load;
+  main.querySelectorAll('[data-rmseat]').forEach(b=>b.onclick=async()=>{const k=b.dataset.rmseat;if(b.dataset.sure!=='1'){b.dataset.sure='1';b.textContent=`再按一次：刪除 ${k} 號這一筆`;return;}
+    b.disabled=true;try{await S.removeStudent(k);if(sel===k)sel=null;await load();}catch(e){b.disabled=false;b.textContent='刪除失敗：'+e.message;}});
   $('#pall').onclick=()=>printPackets(seats);
   main.querySelectorAll('[data-d]').forEach(b=>b.onclick=()=>detail(b.dataset.d));
   main.querySelectorAll('[data-p]').forEach(b=>b.onclick=()=>printPackets([b.dataset.p]));
@@ -138,9 +141,21 @@ function render(){
   if($('#clr'))$('#clr').onclick=async e=>{if(e.target.dataset.sure!=='1'){e.target.dataset.sure='1';e.target.textContent='再按一次確認清空';return;}await S.clearAll();load();};
   if(sel&&students[sel])detail(sel);
 }
+/* 同一個號碼的座號（4 和 04） */
+function sameSeat(seat){const n=+seat;return Object.keys(students).filter(k=>+k===n);}
+function dupGroups(){const g={};Object.keys(students).forEach(k=>{(g[+k]=g[+k]||[]).push(k);});return Object.values(g).filter(a=>a.length>1);}
+function dupCard(){const d=dupGroups();if(!d.length)return '';
+  const info=k=>{const pr=progress[k]||{},st=students[k];const mods=Object.keys(pr).filter(m=>!m.startsWith('_'));const done=mods.filter(m=>pr[m]?.status==='done').length;
+    return `<tr><td class="n"><b>${esc(k)}</b></td><td>${esc(st.name)}</td><td>${esc(st.startLabel||'')}</td><td class="n">${mods.length} 個關卡有紀錄（完成 ${done}）${pr._open?.list?.length?`、手動開放 ${pr._open.list.length} 個`:''}</td><td class="n">${st.importedAt?fmtT(Date.parse(st.importedAt)):'—'}</td>
+      <td><button class="btn" data-rmseat="${esc(k)}">刪除這一筆</button></td></tr>`;};
+  return `<div class="card" style="border:2px solid var(--warn)"><h2 style="margin-top:0">同一個座號有兩筆資料</h2>
+   <p class="mute" style="margin:0 0 8px">判定系統的座號有時讀成「04」、有時讀成「4」，學習系統把它們當成不同的學生。請保留有學習紀錄、手動開放設定的那一筆，刪除另一筆（會一起刪掉那一筆的學習紀錄，無法復原，要按兩次）。之後再匯入，同號碼會自動寫回保留的那一筆，學生用 4 或 04 都能登入。</p>
+   ${d.map(ks=>`<table class="t" style="margin-bottom:8px"><tr><th>座號</th><th>姓名</th><th>起點</th><th>學習紀錄</th><th>匯入時間</th><th></th></tr>${ks.map(info).join('')}</table>`).join('')}</div>`;}
 async function doImport(txt){
   let data;try{data=JSON.parse(txt);}catch{$('#im').textContent='格式不對，請貼上判定系統匯出的完整內容。';return;}
   const arr=(Array.isArray(data)?data:data.students||[]).map(L.record).filter(Boolean);
+  /* 已經有同號碼的座號（例如舊資料存成 04）就寫回那一筆，學習紀錄才接得上（12/07） */
+  arr.forEach(r=>{const ks=sameSeat(r.seat);if(ks.length&&!ks.includes(r.seat))r.seat=ks.sort((a,b)=>Object.keys(progress[b]||{}).length-Object.keys(progress[a]||{}).length)[0];});
   if(!arr.length){$('#im').textContent='沒有讀到學生資料。';return;}
   try{await S.putStudents(arr);$('#im').textContent=`已匯入 ${arr.length} 位學生。`;await load();}catch(e){$('#im').textContent='匯入失敗：'+e.message;}
 }

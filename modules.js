@@ -1316,7 +1316,8 @@ MOD['I-prime']={
 };
 
 /* 由判定系統匯出的一位學生 → 學習系統的學生資料 */
-function record(x){const seat=String(x.seat||'').replace(/\D/g,'');const st=String(x.s||'').slice(0,65).padEnd(65,'b');
+/* 座號一律去掉前面的 0（04 → 4），避免同一位學生變成兩筆（12/07） */
+function record(x){const seat=String(x.seat||'').replace(/\D/g,'').replace(/^0+(?=\d)/,'');const st=String(x.s||'').slice(0,65).padEnd(65,'b');
   if(!seat||!/^[cwib]+$/.test(st))return null;const r=route(st);
   return{seat,name:String(x.name||'').slice(0,20),s:st,start:r.diag.start,startLabel:r.diag.startLabel,route:r.route,miss:r.miss,bands:r.diag.bands.map(b=>[b.c,b.n,b.pass?1:0]),last:r.diag.last,d:cleanD(x.d,st),importedAt:new Date().toISOString()};}
 /* 試卷檢討資料：只收錯與不會的題目，欄位長度設上限 */

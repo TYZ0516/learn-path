@@ -92,7 +92,8 @@ async function login(seat,name){
   seat=String(seat).replace(/\D/g,'');name=String(name).trim();
   if(!seat||!name){$('#lm').textContent='請輸入座號和姓名。';return;}
   $('#lm').textContent='登入中…';
-  try{const x=await S.getStudent(seat);
+  try{let x=null;/* 座號 4、04 都試試看：舊資料可能存成 04（12/07） */
+    for(const k of [...new Set([seat,seat.replace(/^0+(?=\d)/,''),seat.replace(/^0+(?=\d)/,'').padStart(2,'0')])]){x=await S.getStudent(k);if(x&&x.name===name){seat=k;break;}}
     if(!x||x.name!==name){$('#lm').textContent='找不到這位學生，請確認座號和姓名，或請老師幫你建立資料。';return;}
     me=x;prog=await S.getProgress(seat)||{};
     try{localStorage.setItem('learn-me',JSON.stringify({seat,name}));}catch{}
