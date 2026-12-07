@@ -227,7 +227,9 @@ function drawModule(){
 }
 function mountWidget(el,W){let s=W.init();const draw=()=>{el.innerHTML=W.render(s)+W.controls(s);};
   el.onclick=e=>{const b=e.target.closest('[data-act]');if(!b||b.tagName==='INPUT')return;W.act(s,b.dataset.act,b.dataset.v);draw();};
-  el.onchange=e=>{const i=e.target.closest('input[data-act]');if(i){W.act(s,i.dataset.act,i.value);draw();}};draw();}
+  /* 輸入框改完重畫後，把游標放回原本點的那一格（九九乘法表、直式乘法連續填寫用，12/07） */
+  el.onchange=e=>{const i=e.target.closest('input[data-act]');if(!i)return;W.act(s,i.dataset.act,i.value);const same=i.dataset.act;
+    setTimeout(()=>{const f=document.activeElement;const k=f&&el.contains(f)&&f.dataset?.act||(same==='in'?same:null);draw();if(k){const n=el.querySelector(`input[data-act="${k}"]`);if(n)n.focus();}},0);};draw();}
 function drawConcept(){const M=L.MOD[cur.m];
   $('#body').innerHTML=`<div class="card"><h3 style="margin-top:0">你可能會犯的錯</h3><div class="oops"><p style="margin:0 0 6px">${M.wrong.h}</p><p style="margin:0">${M.wrong.why}</p></div>
    <h3>觀念整理</h3><ol>${M.concept.map(x=>`<li>${x}</li>`).join('')}</ol></div>

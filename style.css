@@ -72,3 +72,19 @@ input,textarea,select{font:inherit;font-size:16px;color:var(--ink);background:va
 .rvi .qbox{margin:6px 0}
 .tag.bad{background:#fde8e8;color:#b42318}
 .okc{color:#1a7f37}
+
+/* 九九乘法表、直式乘法（12/07） */
+.mtab{border-collapse:collapse;margin:4px auto;font-variant-numeric:tabular-nums}
+.mtab th,.mtab td{width:34px;height:32px;text-align:center;border:1px solid #d5dbe5;font-size:15px;padding:0}
+.mtab th{background:#eef3fb}
+.mtab td.mtok{background:#dff3e4}.mtab td.mtno{background:#fde8e8}
+.mtin{width:100%;height:30px;border:0;background:transparent;text-align:center;font-size:16px;padding:0}
+.mtin:focus{outline:2px solid #4f8fd8}
+.vm{border-collapse:collapse;margin:6px auto;font-size:26px;font-variant-numeric:tabular-nums}
+.vm td{width:34px;height:38px;text-align:center;padding:0}
+.vm tr.vmc td{font-size:15px;height:20px;color:#c0392b;vertical-align:bottom}
+.vm tr.vmline td{border-bottom:2px solid #333}
+.vm td.vmhi{color:#1f6fb2;font-weight:700;background:#e3eefb;border-radius:6px}
+.vm td.vmhi2{color:#c0392b;font-weight:700;background:#fdecea;border-radius:6px}
+.vm td.vmq{color:#999;outline:2px dashed #e0a030;outline-offset:-4px}
+.vmin{width:90px;font-size:18px;padding:6px 8px;border:1px solid #bbb;border-radius:8px;text-align:center}

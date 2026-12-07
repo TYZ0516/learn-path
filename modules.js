@@ -881,9 +881,9 @@ MOD['M-len']={
 
 /* ---------- 整數乘法 ---------- */
 MOD['I-mul']={
-  goal:'會用直式算乘法，知道 23 × 14 就是 23 × 10 加上 23 × 4。',
+  goal:'九九乘法熟練，會用直式算乘法，進位的數會記得加上去。',
   wrong:{h:'常見的錯：23 × 14 算成 23 × 4 = 92，再加 23 × 1 = 23，得到 115；36 × 7 忘記加進位，算成 212。',why:'14 的 1 在十位，代表 10，要算 23 × 10 = 230，所以直式第二行要往左移一格：92 + 230 = 322。進位的數要在乘完下一位後加上去：6 × 7 = 42，寫 2 進 4；3 × 7 = 21，再加 4 = 25，答案 252。'},
-  concept:['乘法就是「幾個幾」：4 × 6 是 4 個 6，也是 6 個 4，答案一樣。','把數拆成十位和個位，分開乘再加起來：23 × 14 = 23 × 10 + 23 × 4。','直式：先乘個位，再乘十位（寫的時候往左移一格），最後相加。'],
+  concept:['乘法就是「幾個幾」：4 × 6 是 4 個 6，也是 6 個 4，答案一樣（交換律）。','直式：從個位開始乘，乘出來的數只寫個位，十位的數是「進位」，小小寫在上一位的上面，等上一位乘完再加上去。','乘數是兩位數時，用十位去乘的那一行要往左移一格（對齊十位），最後兩行相加。'],
   widget:{init:()=>({p:0}),printState:()=>({p:0}),presets:[[23,14],[36,7],[45,12],[18,25]],
     render(s){const [a,b]=this.presets[s.p];const a1=Math.floor(a/10)*10,a0=a%10,b1=Math.floor(b/10)*10,b0=b%10;
       const cw=[a1?230:0,a0?110:0],rh=[b1?90:0,b0?62:0];const xs=[70,70+cw[0]],ys=[34,34+rh[0]];const col=[['#a9c9ef','#cfe1f7'],['#f6d7a8','#fbe6c8']];let g='',parts=[];
@@ -893,11 +893,11 @@ MOD['I-mul']={
       return `<svg viewBox="0 0 440 ${44+rh[0]+rh[1]}" class="wsvg">${g}</svg><p class="wmsg">${a} 拆成 ${[a1,a0].filter(Boolean).join(' + ')}${b>=10?`，${b} 拆成 ${[b1,b0].filter(Boolean).join(' + ')}`:''}。每一塊分開算，再加起來：${parts.join(' + ')} = <b>${a*b}</b>。</p>`;},
     controls(s){return `<div class="wctl">換一題：${this.presets.map((p,i)=>`<button class="chip" data-act="p" data-v="${i}" aria-pressed="${s.p===i}">${p[0]} × ${p[1]}</button>`).join('')}</div>`;},
     act(s,a,v){s.p=+v;}},
-  example:{q:'36 × 24 = ?',steps:['先乘個位：36 × 4 = 144。','再乘十位：36 × 20 = 720（直式寫成 72，往左移一格）。','加起來：144 + 720 = 864。']},
+  example:{q:'36 × 24 = ?（直式）',steps:['用 24 的個位 4 去乘：4 × 6 = 24，寫 4、進 2；4 × 3 = 12，加進位 2 = 14，寫 14。第一行是 144。','用 24 的十位 2 去乘，寫的時候往左移一格（對齊十位）：2 × 6 = 12，寫 2、進 1；2 × 3 = 6，加進位 1 = 7。第二行是 72。','兩行相加：144 + 720 = 864。']},
   tiers:[
    r=>{let a,b;do{a=ri(r,13,98);b=ri(r,3,9);}while((a%10)*b<10);return{h:`${a} × ${b} =`,key:String(a*b),check:numCheck(R(a*b)),hint:`先算 ${a%10} × ${b} = ${(a%10)*b}，寫 ${(a%10)*b%10} 進 ${Math.floor((a%10)*b/10)}；再算 ${Math.floor(a/10)} × ${b}，加上進位。`};},
    r=>{if(r()<.5){const a=ri(r,1,9)*100+ri(r,1,9),b=ri(r,3,9);return{h:`${a} × ${b} =`,key:String(a*b),check:numCheck(R(a*b)),hint:`十位是 0，0 × ${b} = 0，但個位乘完的進位要寫在十位。`};}
-     const a=ri(r,12,39),b=ri(r,11,19);return{h:`${a} × ${b} =`,key:String(a*b),check:numCheck(R(a*b)),hint:`${a} × ${b} = ${a} × 10 + ${a} × ${b-10}。`};},
+     const a=ri(r,12,39),b=ri(r,11,19);return{h:`${a} × ${b} =`,key:String(a*b),check:numCheck(R(a*b)),hint:`直式：先用 ${b%10} 去乘 ${a}（記得加進位），再用十位的 1 去乘 ${a}，那一行往左移一格，最後兩行相加。`};},
    r=>{if(r()<.5){const a=ri(r,23,98),b=ri(r,21,49);return{h:`${a} × ${b} =`,key:String(a*b),check:numCheck(R(a*b)),hint:`先算 ${a} × ${b%10}，再算 ${a} × ${b-b%10}，最後相加。`};}
      const n=ri(r,12,36),k=ri(r,14,28);const it=pick(r,[['盒','顆餅乾'],['箱','瓶水'],['排','張椅子']]);return{h:`一${it[0]}有 ${n} ${it[1].slice(0,1)}${it[1].slice(1)}，${k} ${it[0]}共有幾${it[1].slice(0,1)}？`,key:String(n*k),check:numCheck(R(n*k)),hint:`${k} 個 ${n}：${n} × ${k}。`};}]
 };
@@ -1210,7 +1210,58 @@ addTabs('M-time','往後算',[
    {label:'經過多久',q:'從上午 9:50 到上午 11:15，經過多久？',steps:['先湊到整點：9:50 → 10:00，經過 10 分。','10:00 → 11:00，經過 1 小時；11:00 → 11:15，再 15 分。','合起來 1 小時 25 分 = <b>85 分鐘</b>。']}])}]);
 
 /* ---- 整數乘法 ---- */
-addTabs('I-mul','拆開乘',[
+/* 12/07 老師要求：整數乘法的「動手試試看」改成 九九乘法表填填看｜直式乘法（學生自己填，含進位）｜交換律；不再用拆開乘的方塊圖 */
+const mulTable={init:()=>({row:0,bl:mtBlanks(0,1),ans:{}}),printState:()=>({row:0,bl:mtBlanks(0,1),ans:{}}),
+  render(s){let ok=0,tot=s.bl.length;const cell=(i,j)=>{const k=i+'-'+j;if(!s.bl.includes(k))return `<td>${i*j}</td>`;const v=s.ans[k]??'';const good=v!==''&&+v===i*j;if(good)ok++;
+      return `<td class="${v===''?'':good?'mtok':'mtno'}"><input class="mtin" inputmode="numeric" maxlength="2" data-act="c-${k}" value="${v}" aria-label="${i} 乘 ${j}"></td>`;};
+    let h='<table class="mtab"><tr><th>×</th>'+[1,2,3,4,5,6,7,8,9].map(j=>`<th>${j}</th>`).join('')+'</tr>';
+    for(let i=1;i<=9;i++)h+=`<tr><th>${i}</th>${[1,2,3,4,5,6,7,8,9].map(j=>cell(i,j)).join('')}</tr>`;
+    return h+`</table><p class="wmsg">${ok===tot?`<b>全部填對了！</b>可以換一批空格，或挑一列再練。`:`點空格填答案，填對會變綠色，填錯會變紅色。已經填對 <b>${ok} / ${tot}</b> 格。`}${s.row?`　（正在練 ${s.row} 的乘法）`:''}</p>`;},
+  controls(s){return `<div class="wctl"><button class="chip big" data-act="new">換一批空格</button></div><div class="wctl">只練一列：${chips('row',[0,2,3,4,5,6,7,8,9],s.row,v=>v?v+' 的乘法':'全部')}</div>`;},
+  act(s,a,v){if(a==='new'){s.bl=mtBlanks(s.row,Math.random());s.ans={};return;}if(a==='row'){s.row=+v;s.bl=mtBlanks(s.row,Math.random());s.ans={};return;}
+    if(a.startsWith('c-'))s.ans[a.slice(2)]=String(v).replace(/[^\d]/g,'').replace(/[０-９]/g,d=>'０１２３４５６７８９'.indexOf(d)).slice(0,2);}};
+function mtBlanks(row,seed){if(row)return [1,2,3,4,5,6,7,8,9].map(j=>row+'-'+j);const r=rng(Math.floor(seed*1e6)+7);const all=[];for(let i=2;i<=9;i++)for(let j=2;j<=9;j++)all.push(i+'-'+j);
+  for(let k=all.length-1;k>0;k--){const t=Math.floor(r()*(k+1));[all[k],all[t]]=[all[t],all[k]];}return all.slice(0,15);}
+/* 直式乘法：學生一步一步填，每一步是「乘數的某一位 × 被乘數的某一位（＋進位）」 */
+function vmSteps(a,b){const A=String(a).split('').reverse().map(Number),B=String(b).split('').reverse().map(Number),st=[];
+  B.forEach((bd,j)=>{let c=0;A.forEach((ad,i)=>{const p=ad*bd+c;st.push({j,i,ad,bd,c,p,last:i===A.length-1});c=Math.floor(p/10);});});
+  if(B.length>1)st.push({sum:true});return st;}
+const vertMul={probs:[[47,6],[36,7],[208,4],[23,14],[36,24],[58,37]],
+  init:()=>({p:0,k:0,v:'',bad:false,peek:false}),printState:()=>({p:0,k:99,v:'',bad:false,peek:false}),
+  render(s){const [a,b]=this.probs[s.p],st=vmSteps(a,b),k=Math.min(s.k,st.length),done=k>=st.length;
+    const W=String(a*b).length+1,A=String(a),B=String(b),cols=Array.from({length:W},(_,c)=>W-1-c); // c = 位數（0 = 個位）
+    const cur=st[k]||null;const rowsDone={};st.slice(0,k).forEach(x=>{if(x.sum)return;const r=rowsDone[x.j]=rowsDone[x.j]||{};if(x.last){String(x.p).split('').reverse().forEach((d,t)=>r[x.j+x.i+t]=d);}else r[x.j+x.i]=String(x.p%10);});
+    const curJ=cur&&!cur.sum?cur.j:(done?-1:B.length-1);const carry={};st.slice(0,k).forEach(x=>{if(!x.sum&&x.j===curJ&&!x.last&&x.p>=10)carry[x.i+1]=Math.floor(x.p/10);});
+    const td=(t,cls='')=>`<td class="${cls}">${t}</td>`;
+    let h='<table class="vm">';
+    h+='<tr class="vmc">'+cols.map(c=>td(carry[c]!=null?carry[c]:'')).join('')+'</tr>';
+    h+='<tr>'+cols.map(c=>td(c<A.length?A[A.length-1-c]:'',cur&&!cur.sum&&cur.i===c?'vmhi':'')).join('')+'</tr>';
+    h+='<tr class="vmline">'+cols.map(c=>td(c===W-1?'×':c<B.length?B[B.length-1-c]:'',cur&&!cur.sum&&cur.j===c?'vmhi2':'')).join('')+'</tr>';
+    for(let j=0;j<B.length;j++){const r=rowsDone[j]||{};const last=B.length>1&&j===B.length-1;
+      h+=`<tr class="${last?'vmline':''}">`+cols.map(c=>{const isCur=cur&&!cur.sum&&cur.j===j&&cur.i+j===c;return td(r[c]!=null?r[c]:isCur?'?':'',isCur?'vmq':'');}).join('')+'</tr>';}
+    if(B.length>1){const fin=done?String(a*b):'';h+='<tr>'+cols.map(c=>td(fin&&c<fin.length?fin[fin.length-1-c]:cur&&cur.sum&&c===0?'?':'',cur&&cur.sum?'vmq':'')).join('')+'</tr>';}
+    h+='</table>';
+    let msg;
+    if(done)msg=`<b>完成！${a} × ${b} = ${a*b}</b>。${B.length>1?'兩行相加時，第二行是往左移一格寫的。':''}`;
+    else if(cur.sum)msg=`兩行都乘好了。第二行是用十位乘的，所以往左移一格。<b>兩行加起來是多少？</b>`;
+    else msg=`用 <b style="color:#c0392b">${cur.bd}</b>（乘數的${['個','十','百'][cur.j]}位）乘 <b style="color:#1f6fb2">${cur.ad}</b>（被乘數的${['個','十','百','千'][cur.i]}位）：<b>${cur.bd} × ${cur.ad}${cur.c?` + 進位 ${cur.c}`:''} = ?</b>${cur.last?'（這是最後一位，算出來整個寫下來）':''}`;
+    const prev=st[k-1];let note='';
+    if(s.peek&&prev&&!prev.sum)note=`上一步：${prev.bd} × ${prev.ad}${prev.c?` + ${prev.c}`:''} = ${prev.p}${prev.last?'，整個寫下來':prev.p>=10?`，寫 ${prev.p%10}、進 ${Math.floor(prev.p/10)}`:`，寫 ${prev.p}`}。`;
+    else if(prev&&!prev.sum&&!prev.last&&prev.p>=10)note=`${prev.p}：寫 ${prev.p%10}，進 ${Math.floor(prev.p/10)}（小字寫在上面，等一下要加）。`;
+    return h+`<p class="wmsg">${note?note+'<br>':''}${msg}${s.bad?'<br><span style="color:#c0392b">不對喔，再算一次。'+(cur&&!cur.sum&&cur.c?'別忘了加進位。':'')+'</span>':''}</p>`;},
+  controls(s){const [a,b]=this.probs[s.p],st=vmSteps(a,b),done=s.k>=st.length;
+    return `<div class="wctl">${done?'<button class="chip big" data-act="re">再做一次</button>':`<input class="vmin" inputmode="numeric" data-act="in" placeholder="填答案" aria-label="這一步的答案"><button class="chip big" data-act="go">確定</button><button class="chip" data-act="peek">看這一步</button>`}</div>
+      <div class="wctl">換一題：${this.probs.map((q,i)=>`<button class="chip" data-act="p" data-v="${i}" aria-pressed="${s.p===i}">${q[0]} × ${q[1]}</button>`).join('')}</div>`;},
+  act(s,a,v){const [x,y]=this.probs[s.p],st=vmSteps(x,y),cur=st[s.k];
+    if(a==='p'){s.p=+v;s.k=0;s.bad=false;s.peek=false;s.v='';return;}if(a==='re'){s.k=0;s.bad=false;s.peek=false;return;}
+    if(a==='in'){s.v=String(v);a='go';}
+    if(!cur)return;const want=cur.sum?x*y:cur.p;
+    if(a==='peek'){s.k++;s.bad=false;s.peek=true;s.v='';return;}
+    if(a==='go'){const n=+String(s.v).replace(/[０-９]/g,d=>'０１２３４５６７８９'.indexOf(d)).replace(/[^\d]/g,'');if(String(s.v).trim()==='')return;
+      if(n===want){s.k++;s.bad=false;s.peek=false;}else s.bad=true;s.v='';}}};
+MOD['I-mul'].widget=mulTable;
+addTabs('I-mul','九九乘法表',[
+ {label:'直式乘法',w:vertMul},
  {label:'交換律',w:{init:()=>({rot:false}),render(s){const r=s.rot?6:4,c=s.rot?4:6,u=26;let g='';for(let i=0;i<r;i++)for(let j=0;j<c;j++)g+=`<circle cx="${30+j*u}" cy="${24+i*u}" r="9" fill="${i%2?'#7fa9db':'#a9c9ef'}"/>`;
    return `<svg viewBox="0 0 440 ${30+6*u}" class="wsvg">${g}</svg><p class="wmsg">${r} 排、每排 ${c} 個：${r} × ${c} = 24。把圖轉過來，變成 ${c} 排、每排 ${r} 個，個數一樣多，所以 <b>4 × 6 = 6 × 4</b>。</p>`;},
    controls(s){return `<div class="wctl"><button class="chip big" data-act="r">把圖轉 90 度</button></div>`;},act(s){s.rot=!s.rot;}}}]);
