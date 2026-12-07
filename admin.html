@@ -178,7 +178,7 @@ async function detail(seat){
    老師替每位學生勾選要練習的單元（已開放的排前面），勾選的單元彙整成一張練習卷。
    沒勾過的學生，預設勾「最近 N 天完成的＋正在學的」。勾選存在這台電腦的瀏覽器。
    題目依座號＋單元＋日期產生，答案頁要在同一天、同樣的勾選下產生。 */
-let pkDays=7,pkMode='sheet',pkSeats=[];const pkOpen=new Set();
+let pkDays=7,pkMode='sheet',pkSeats=[];const pkOpen=new Set(),pkLk=new Set(); // pkLk：「還沒開放的單元」展開中的座號（重畫時保持展開）
 let pkSel={};try{pkSel=JSON.parse(localStorage.getItem('learn-pk-sel'))||{};}catch{}
 /* 12/07：pkOrd[座號]=true 表示老師自己排過順序（照 pkSel 的陣列順序印）；pkLink＝勾選時同時開放到學生手機 */
 let pkOrd={},pkLink=true;try{pkOrd=JSON.parse(localStorage.getItem('learn-pk-ord'))||{};const v=localStorage.getItem('learn-pk-link');if(v!==null)pkLink=v==='1';}catch{}
@@ -250,7 +250,7 @@ function selPanel(){
       <div class="row" style="gap:6px;margin:6px 0"><button class="btn sm" data-q="${esc(seat)}" data-v="def">預設（最近 ${pkDays} 天＋正在學）</button><button class="btn sm" data-q="${esc(seat)}" data-v="open">勾選路線上已開放的</button><button class="btn sm" data-q="${esc(seat)}" data-v="none">全部取消</button></div>
       <h4>已開放（學習路線上）</h4><div class="uchks">${g.open.map(m=>chk(seat,m,g)).join('')||'<span class="mute">沒有</span>'}</div>
       ${g.extra.length?`<h4>已開放（低年級、不在路線上）</h4><div class="uchks">${g.extra.map(m=>chk(seat,m,g)).join('')}</div>`:''}
-      ${g.locked.length?`<details class="lk"><summary>還沒開放的單元（${g.locked.length} 個，${pkLink?'勾選後會同時開放到學生手機':'可以當預習'}）</summary><div class="uchks">${g.locked.map(m=>chk(seat,m,g)).join('')}</div></details>`:''}
+      ${g.locked.length?`<details class="lk" data-lk="${esc(seat)}" ${pkLk.has(seat)?'open':''}><summary>還沒開放的單元（${g.locked.length} 個，${pkLink?'勾選後會同時開放到學生手機':'可以當預習'}）</summary><div class="uchks">${g.locked.map(m=>chk(seat,m,g)).join('')}</div></details>`:''}
       ${ordPanel(seat)}<p class="mute" data-lmsg="${esc(seat)}">${pkMsg[seat]||''}</p></details>`;}).join('')}</div>`;}
 const pkMsg={};
 /* 練習卷順序（12/07）：勾選的單元可以用 ↑ ↓ 調整順序 */
@@ -309,6 +309,7 @@ function printPackets(seats){pkSeats=seats;if(seats.length===1)pkOpen.add(seats[
     $('#pp').onclick=()=>{try{window.print();}catch{}};$('#pb').onclick=()=>{document.body.classList.remove('printmode');$('#print').innerHTML='';pkMode='sheet';};
     const P=$('.pksel');
     P.querySelectorAll('details.pkst').forEach(d=>d.ontoggle=()=>{d.open?pkOpen.add(d.dataset.seat):pkOpen.delete(d.dataset.seat);});
+    P.querySelectorAll('details.lk').forEach(d=>d.ontoggle=e=>{e.stopPropagation();d.open?pkLk.add(d.dataset.lk):pkLk.delete(d.dataset.lk);});
     P.querySelectorAll('[data-all]').forEach(b=>b.onclick=()=>{seats.forEach(s=>b.dataset.all==='open'?pkOpen.add(s):pkOpen.delete(s));draw();});
     P.onchange=async e=>{if(e.target.id==='pklink'){pkLink=e.target.checked;pkSave();draw();return;}
       const i=e.target.closest('input[data-u]');if(!i)return;const s=i.dataset.s,m=i.dataset.u;
