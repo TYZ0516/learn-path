@@ -102,7 +102,7 @@ function manualOf(seat){return((progress[seat]||{})._open?.list||[]).filter(m=>L
 function laterRoute(seat){const all=fullRoute(seat);return students[seat].route.filter(m=>!all.includes(m));}
 function lvNote(seat,m){const lv=(progress[seat]||{})._lvl;return manualOf(seat).includes(m)?'老師開放':lv?.opened?.includes(m)?'升級前測開放'+(lv.wrong?.includes(m)?'（前測答錯）':''):'';}
 function stat(seat){const st=students[seat],pr=progress[seat]||{};const b=fullRoute(seat).filter(m=>L.MOD[m]);
-  let n=0,c=0,time=0,last=0;Object.values(pr).forEach(p=>{(p.tiers||[]).forEach(t=>{n+=t.n||0;c+=t.c||0;});time+=p.time||0;last=Math.max(last,p.updatedAt||0);});
+  let n=0,c=0,time=0,last=0;/* _open 是老師手動開放時寫的，不算學生的學習時間（12/07） */Object.entries(pr).filter(([k])=>k!=='_open').map(([,p])=>p).forEach(p=>{(p.tiers||[]).forEach(t=>{n+=t.n||0;c+=t.c||0;});time+=p.time||0;last=Math.max(last,p.updatedAt||0);});
   return{built:b,done:b.filter(m=>pr[m]?.status==='done').length,n,c,acc:n?c/n:null,time,last};}
 
 function render(){
